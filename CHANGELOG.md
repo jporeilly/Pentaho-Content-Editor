@@ -13,6 +13,10 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.33.0] - 2026-12-08
+
 ### Added
 
 - **Web link buttons.** Pentaho → *Web link button* inserts a button that
@@ -30,6 +34,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 - `trackPicker.test.tsx` still expected "Certification" at level 3. The
   Content Manager has awarded a course accreditation at every level since
   `0d939fce`; the test and the dialog's hint now say so.
+
 
 ## [1.32.1] - 2026-11-25
 
