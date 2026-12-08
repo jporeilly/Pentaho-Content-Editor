@@ -1065,6 +1065,7 @@ export function App() {
                 pages={pages}
                 currentSlug={lab}
                 platform={coursePlatform}
+                course={course}
                 /* programmatic: the browser never saw these, so they
                    need recording for Ctrl+Z to reach them. */
                 onChange={(next, caret) => onBodyChange(next, caret, true)}

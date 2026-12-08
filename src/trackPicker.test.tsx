@@ -82,7 +82,8 @@ describe("the track picker", () => {
 });
 
 describe("what the course awards, in its settings", () => {
-  // Levels 1-2 award a course accreditation; certification is level 3 only.
+  // Every course awards a course accreditation, level 3 included (Content
+  // Manager credential.ts since 0d939fce); certification is the path's own.
   const legends = () => [...document.querySelectorAll("legend")].map((l) => l.textContent);
 
   it("calls it a course accreditation at level 1", async () => {
@@ -91,8 +92,8 @@ describe("what the course awards, in its settings", () => {
     expect(document.body.textContent).not.toMatch(/certificate/i);
   });
 
-  it("calls it a certification at level 3", async () => {
+  it("calls it a course accreditation at level 3 too", async () => {
     await open({ title: "A course", level: { number: 3, name: "Certified" } });
-    expect(legends()).toContain("Certification");
+    expect(legends()).toContain("Course accreditation");
   });
 });

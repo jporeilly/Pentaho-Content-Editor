@@ -6,6 +6,10 @@ import { useEffect, useState } from "react";
 import { api, type PublishDiff, type ExamSettings } from "./api";
 import { Modal } from "./Modal";
 import { skippedIgnoredNote } from "./publishNote";
+import {
+  launcherKeyFor, linkRowProblem, linkRows, mergeLinkRows,
+  type Launchers, type LinkRow,
+} from "./linkButtons";
 import { COURSE_TRACKS, trackForColour } from "@app/content/courseTracks";
 import { CREDENTIAL_WORDS, credentialFor } from "@app/components/credential";
 
@@ -70,8 +74,8 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
   const [description, setDescription] = useState("");
   const [version, setVersion] = useState("");
   const [accent, setAccent] = useState(COURSE_TRACKS[0].colour);
-  // Read only, to word the award: a course accreditation at levels 1-2,
-  // certification at level 3 (the learner app's credential.ts).
+  // Read only, to word the award (credential.ts: every course awards a
+  // course accreditation since 0d939fce).
   const [level, setLevel] = useState<number | undefined>(undefined);
   const award = CREDENTIAL_WORDS[credentialFor(level)];
   const [welcomeVideo, setWelcomeVideo] = useState("");
@@ -91,6 +95,10 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
   // Keys this dialog doesn't show ride along untouched, same as welcome
   // and contact.
   const [certRest, setCertRest] = useState<Record<string, unknown>>({});
+  // course.json `launchers` as loaded, and its URL launchers as editable
+  // rows. Program launchers (Spoon) are never shown and ride along.
+  const [launchers, setLaunchers] = useState<Launchers>({});
+  const [links, setLinks] = useState<LinkRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
@@ -216,6 +224,9 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
         if (!CERT_FIELDS.includes(k)) ccRest[k] = v;
       }
       setCertRest(ccRest);
+      const ls = (c.launchers ?? {}) as Launchers;
+      setLaunchers(ls);
+      setLinks(linkRows(ls));
       setLoaded(true);
     }).catch((e) => setError((e as Error).message));
     // Exam settings live in exam.json, not course.json, so they load and
@@ -224,6 +235,17 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
       .then(setExam)
       .catch(() => setExam({ exists: false, questionCount: 0 }));
   }, [course]);
+
+  function setLink(i: number, key: keyof LinkRow, v: string) {
+    setLinks((rows) => rows.map((r, j) => (j === i ? { ...r, [key]: v } : r)));
+  }
+
+  function addLink() {
+    setLinks((rows) => [...rows, {
+      key: launcherKeyFor("link", [...Object.keys(launchers), ...rows.map((r) => r.key)]),
+      label: "", url: "", action: "",
+    }]);
+  }
 
   function setModel(profile: "cpu" | "gpu", v: string) {
     setAssistant((a) => ({ ...a, models: { ...(a.models ?? {}), [profile]: v } }));
@@ -263,6 +285,21 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
 
   async function save() {
     if (!title.trim()) { setError("Title can't be empty."); return; }
+    // A link added in this dialog takes its key from its name when saved
+    // ("EMQX Dashboard" -> emqx-dashboard); an existing one keeps its key,
+    // because guides already name it.
+    const taken = new Set(Object.keys(launchers).filter((k) => typeof launchers[k]?.url !== "string"));
+    links.forEach((r) => { if (r.key in launchers) taken.add(r.key); });
+    const keyed = links.map((r) => {
+      if (r.key in launchers) return r;
+      const key = launcherKeyFor(r.label, taken);
+      taken.add(key);
+      return { ...r, key };
+    });
+    for (const r of keyed) {
+      const problem = linkRowProblem(r);
+      if (problem) { setError(`Web link button "${r.label || r.key}": ${problem}`); return; }
+    }
     setBusy(true);
     setError("");
     try {
@@ -273,6 +310,7 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
         theme: { accent },
         assistant,
         mode,
+        launchers: mergeLinkRows(launchers, keyed),
         // Blank fields are dropped by JSON.stringify; an all-blank block
         // arrives as {} and the API removes the key.
         welcome: {
@@ -453,6 +491,43 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                   </select>
                 </label>
                 <p className="author-hint">These are what the learner app uses on the VM — separate from the editor's own provider (Settings ⚙).</p>
+              </fieldset>
+              <fieldset className="author-fieldset">
+                <legend>Web link buttons</legend>
+                <p className="author-hint">
+                  Web pages a guide can open in the learner's browser, e.g. the EMQX
+                  Dashboard at <code>http://localhost:18083</code>. Put one in a guide
+                  with <strong>Pentaho → Web link button</strong>; it writes{" "}
+                  <code>&lt;button data-launch="key"&gt;</code>. Removing a link here
+                  breaks every button that still names its key.
+                </p>
+                {links.map((r, i) => (
+                  <div key={i} style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 0.7fr) auto", gap: 6, alignItems: "end", marginBottom: 6 }}>
+                    <label className="author-field">
+                      <span>Name</span>
+                      <input className="author-input" placeholder="EMQX Dashboard" value={r.label}
+                        onChange={(e) => setLink(i, "label", e.target.value)} />
+                    </label>
+                    <label className="author-field">
+                      <span>Address</span>
+                      <input className="author-input" placeholder="http://localhost:18083" value={r.url}
+                        onChange={(e) => setLink(i, "url", e.target.value)} />
+                    </label>
+                    <label className="author-field">
+                      <span>Verb</span>
+                      <input className="author-input" placeholder="Open" value={r.action}
+                        onChange={(e) => setLink(i, "action", e.target.value)} />
+                    </label>
+                    <button type="button" className="author-tool" title={`Remove ${r.key}`}
+                      onClick={() => setLinks((rows) => rows.filter((_, j) => j !== i))}>✕</button>
+                    <span className="author-hint" style={{ gridColumn: "1 / -1" }}>
+                      {r.key in launchers
+                        ? <>Guides use <code>&lt;button data-launch="{r.key}"&gt;</code></>
+                        : <>New: its key is made from the name when you save.</>}
+                    </span>
+                  </div>
+                ))}
+                <button type="button" className="author-tool" onClick={addLink}>＋ Add link</button>
               </fieldset>
               <fieldset className="author-fieldset">
                 <legend>Contact Us</legend>
@@ -653,8 +728,8 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                         <p className="author-hint">
                           The formal credential name. Deliberately separate from the
                           course title above — the sidebar wants the short working
-                          name, the {award.name} the full one. Levels 1 and 2 award a
-                          course accreditation; certification is level 3 only.
+                          name, the {award.name} the full one. Every course awards a
+                          course accreditation, level 3 included.
                         </p>
                         <label className="author-field">
                           <span>Topics — one per line</span>

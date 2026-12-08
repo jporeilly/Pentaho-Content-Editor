@@ -15,6 +15,7 @@ import { TabsModal } from "./TabsModal";
 import { tidyTableAt } from "./tableBuilder";
 import { CALLOUT_KINDS, buildCallout } from "./callouts";
 import { CalloutModal } from "./CalloutModal";
+import { LinkButtonModal } from "./LinkButtonModal";
 import { outlineOf, scrollTopForLine } from "./outline";
 import { tabsInBody, tabLink, navButton } from "./tabLinks";
 import { pageLinkFor, type CoursePage } from "./pageLinks";
@@ -57,6 +58,8 @@ interface ToolbarProps {
   /** course.json `platform`; "windows11" (COURSE-STANDARD 3.5) means no
    *  macOS / Linux tab is offered. */
   platform?: string;
+  /** The open course's id - the web link dialog saves into its course.json. */
+  course?: string;
 }
 
 /** COURSE-STANDARD 3.5's placeholder for a walkthrough still to record. */
@@ -79,7 +82,7 @@ interface Block {
   /** Open a dialog instead of inserting build()'s text straight away.
    *  build() stays the fallback, and is what the placeholder probe
    *  and the block tests exercise. */
-  dialog?: "table" | "tabs" | "tidy" | "callout";
+  dialog?: "table" | "tabs" | "tidy" | "callout" | "link";
 }
 
 // A selection is used as image alt text only when it looks like one: a
@@ -257,6 +260,13 @@ export const BLOCKS: Block[] = [
   // ── Pentaho ──
   { group: "Pentaho", label: "Open in PDI", title: "Button that opens a file in Spoon",
     build: () => ({ text: `<button data-launch="spoon" data-path="files/example.ktr">Open in Pentaho Data Integration</button>\n\n` }) },
+  // A button that opens a web page (EMQX Dashboard, Keycloak, PUC) in the
+  // learner's browser. The address lives in course.json `launchers`, so
+  // the dialog saves it there and the guide names only its key.
+  { group: "Pentaho", label: "Web link button", title: "Button that opens a web page, e.g. EMQX Dashboard at http://localhost:18083", dialog: "link",
+    build: () => ({ text: `<button data-launch="emqx-dashboard">Open EMQX Dashboard</button>
+
+` }) },
   { group: "Pentaho", label: "View graph", title: "Button that opens the flowchart viewer",
     build: () => ({ text: `<button data-graph="files/example.ktr">View graph</button>\n\n` }) },
   // The live prerequisite panel. Its spelling is the whole point of
@@ -290,8 +300,8 @@ export const BLOCKS: Block[] = [
 
 const GROUP_ORDER = ["Heading", "Callout", "List", "Text", "Media", "Code", "Block", "Pentaho"];
 
-export function Toolbar({ textarea, value, onChange, pages = [], currentSlug, platform }: ToolbarProps) {
-  const [dialog, setDialog] = useState<"table" | "tabs" | "callout" | null>(null);
+export function Toolbar({ textarea, value, onChange, pages = [], currentSlug, platform, course }: ToolbarProps) {
+  const [dialog, setDialog] = useState<"table" | "tabs" | "callout" | "link" | null>(null);
   const [palette, setPalette] = useState(false);
   // Recomputed on every keystroke. A guide is a few hundred lines, so
   // one pass over it costs nothing next to React's own render.
@@ -610,6 +620,9 @@ export function Toolbar({ textarea, value, onChange, pages = [], currentSlug, pl
       )}
       {dialog === "tabs" && (
         <TabsModal onInsert={insertText} onClose={() => setDialog(null)} windowsOnly={platform === "windows11"} />
+      )}
+      {dialog === "link" && course && (
+        <LinkButtonModal course={course} onInsert={insertText} onClose={() => setDialog(null)} />
       )}
       {dialog === "callout" && (
         <CalloutModal

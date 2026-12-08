@@ -13,7 +13,23 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Web link buttons.** Pentaho → *Web link button* inserts a button that
+  opens a web page in the learner's browser, e.g. *Open EMQX Dashboard* at
+  `http://localhost:18083`. Pick one of the course's links or make a new
+  one (name, address, optional verb such as *Log into*). A new link is saved
+  into course.json `launchers` first, so the guide's
+  `<button data-launch="emqx-dashboard">` never names a key the course
+  lacks. Course settings gains a *Web link buttons* section to edit, add
+  and remove them; program launchers such as Spoon are left as they are.
+  The Content Manager already opened URL launchers, so it needs no change.
+
+### Fixed
+
+- `trackPicker.test.tsx` still expected "Certification" at level 3. The
+  Content Manager has awarded a course accreditation at every level since
+  `0d939fce`; the test and the dialog's hint now say so.
 
 ## [1.32.1] - 2026-11-25
 
