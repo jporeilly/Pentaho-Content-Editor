@@ -17,6 +17,10 @@ Auth is whatever git already has on the author's machine (credential
 manager / gh). Git runs with prompts disabled — a missing credential
 fails fast instead of hanging uvicorn.
 
+Before a publish changes anything, publish_guard checks the copy is not
+older than, or apart from, what is published (version, branch, behind
+origin/main, lineage) and refuses with 409 unless ``force`` is sent.
+
 Tests monkeypatch ``publish.REPO_URL`` (and CACHE_DIR) to a local bare
 repo — same attribute-access-at-call-time rule as ``core.COURSES_DIR``.
 """
@@ -37,6 +41,7 @@ from pydantic import BaseModel
 
 import core
 import paths
+import publish_guard
 import tools
 from core import _course_dir
 
@@ -231,7 +236,15 @@ def publish_diff(course: str) -> dict[str, Any]:
         "newCourse": not (clone / course).is_dir(),
         "upToDate": up_to_date,
         **diff,
+        # Why this publish may be going out from a stale copy. Each one
+        # blocks Publish until it is sent again with ``force``.
+        "stale": [] if up_to_date else _stale(local, clone, course, diff),
     }
+
+
+def _stale(local: Path, clone: Path, course: str, diff: dict[str, list[str]]) -> list[dict[str, Any]]:
+    """publish_guard's findings for this publish (see that module)."""
+    return publish_guard.stale_findings(local, clone, course, diff, ignored=_ignored_files(local))
 
 
 class PublishBody(BaseModel):
@@ -240,6 +253,9 @@ class PublishBody(BaseModel):
     #: (Pentaho-Content-Manager) before publishing — the editor's
     #: "Commit & Publish" one-button flow.
     commit: bool = False
+    #: Publish even though publish_guard found the copy may be stale -
+    #: the explicit override. Without it those findings answer 409.
+    force: bool = False
 
 
 def _commit_authoring(course: str, message: str) -> dict[str, Any]:
@@ -267,19 +283,36 @@ def _commit_authoring(course: str, message: str) -> dict[str, Any]:
 @router.post("/api/courses/{course}/publish")
 def publish_course(course: str, body: PublishBody | None = None) -> dict[str, Any]:
     """Copy the course into the distribution repo, commit, push.
-    With ``commit: true``, first commit + push the authoring repo."""
+    With ``commit: true``, first commit + push the authoring repo.
+
+    Refused with 409 - before anything is committed anywhere - when the
+    copy may be older than the published one (publish_guard); the detail
+    carries the findings, and ``force: true`` goes ahead regardless."""
     local = _course_dir(course)
     message = (body.message.strip() if body and body.message and body.message.strip()
                else f"Update {course} from the Content Editor")
+    force = bool(body and body.force)
+
+    clone = _fresh_clone()
+    target = clone / course
+    files, diff = _plan(local, target)
+    changes = bool(diff["added"] or diff["modified"] or diff["removed"])
+
+    # The guard runs before the authoring commit too: on 2026-12-11 that
+    # commit went onto a PR branch, and the distribution push after it
+    # rolled a course back a version.
+    stale = _stale(local, clone, course, diff) if changes else []
+    if stale and not force:
+        raise HTTPException(409, {
+            "message": publish_guard.blocked_message(course, stale),
+            "stale": stale,
+        })
+
     # Authoring-repo commit first: if the distribution push then fails,
     # the edits are at least safely in history.
     authoring = _commit_authoring(course, message) if body and body.commit else None
 
-    clone = _fresh_clone()
-    target = clone / course
-
-    files, diff = _plan(local, target)
-    if not (diff["added"] or diff["modified"] or diff["removed"]):
+    if not changes:
         return {
             "ok": True, "upToDate": True,
             "commit": _git(["rev-parse", "HEAD"], clone),
@@ -310,6 +343,8 @@ def publish_course(course: str, body: PublishBody | None = None) -> dict[str, An
         "changed": {k: len(diff[k]) for k in ("added", "modified", "removed")},
         "authoring": authoring,
         "skippedIgnored": diff["skippedIgnored"],
+        # What the override went past, so the UI can say so.
+        "overrode": [f["kind"] for f in stale],
     }
 
 

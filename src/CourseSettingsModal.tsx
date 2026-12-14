@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { api, type PublishDiff, type ExamSettings } from "./api";
 import { Modal } from "./Modal";
 import { skippedIgnoredNote } from "./publishNote";
+import { overrodeNote, PublishBlocked, type StaleFinding } from "./publishGuard";
 import {
   launcherKeyFor, linkRowProblem, linkRows, mergeLinkRows,
   type Launchers, type LinkRow,
@@ -106,6 +107,11 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
   const [diff, setDiff] = useState<PublishDiff | null>(null);
   const [publishBusy, setPublishBusy] = useState(false);
   const [publishNote, setPublishNote] = useState("");
+  // The guard's refusal of the last Publish press (null: not refused).
+  const [blocked, setBlocked] = useState<StaleFinding[] | null>(null);
+  // What the author has been shown: a refusal, else Check changes' findings.
+  // Non-empty turns the button into "Publish anyway", which sends `force`.
+  const stale = blocked ?? diff?.stale ?? [];
   const [commitMsg, setCommitMsg] = useState("");
   const [tag, setTag] = useState("");
   const [deletePhrase, setDeletePhrase] = useState("");
@@ -126,6 +132,7 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
     setPublishBusy(true);
     setPublishNote("Comparing with the distribution repo…");
     setDiff(null);
+    setBlocked(null);
     try {
       const d = await api.publishDiff(course);
       setDiff(d);
@@ -143,21 +150,30 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
 
   async function publish() {
     setPublishBusy(true);
-    setPublishNote("Publishing…");
+    const force = stale.length > 0;
+    setPublishNote(force ? "Publishing anyway…" : "Publishing…");
     try {
-      const r = await api.publishCourse(course, commitMsg.trim() || undefined);
+      const r = await api.publishCourse(course, commitMsg.trim() || undefined, false, force);
+      setBlocked(null);
       const skipped = skippedIgnoredNote(r.skippedIgnored);
+      const overrode = overrodeNote(r.overrode);
       if (r.upToDate) {
         setPublishNote("✓ Already up to date — nothing to publish." + (skipped ? ` ${skipped}.` : ""));
       } else {
         const c = r.changed;
         setPublishNote(`✓ Published ${r.commit.slice(0, 7)}` +
           (c ? ` (+${c.added} ~${c.modified} -${c.removed} files)` : "") +
-          " — VMs pick it up on next launch." + (skipped ? ` ${skipped}.` : ""));
+          " — VMs pick it up on next launch." + (skipped ? ` ${skipped}.` : "")
+          + (overrode ? ` (${overrode}.)` : ""));
         setDiff(null);
         setCommitMsg("");
       }
     } catch (e) {
+      if (e instanceof PublishBlocked) {
+        setBlocked(e.findings);
+        setPublishNote("");
+        return;
+      }
       setPublishNote(`✗ ${(e as Error).message}`);
     } finally {
       setPublishBusy(false);
@@ -815,12 +831,22 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                     ⇄ Check changes
                   </button>
                   <button
-                    type="button" className="author-tool" onClick={publish}
+                    type="button" className={`author-tool${stale.length ? " role-bad" : ""}`} onClick={publish}
                     disabled={publishBusy || (diff !== null && diff.upToDate)}
+                    title={stale.length ? "Publish even though this copy may be older than the published course" : undefined}
                   >
-                    ⇧ Publish
+                    {stale.length ? "⚠ Publish anyway" : "⇧ Publish"}
                   </button>
                 </div>
+                {stale.length > 0 && (
+                  <div className="author-hint" role="alert" style={{ color: "var(--author-warn)" }}>
+                    <strong>⚠ This copy may be older than the published course.</strong>{" "}
+                    Publish replaces the whole course in Pentaho-Courses, so check these first:
+                    <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                      {stale.map((f) => <li key={f.kind}>{f.message}</li>)}
+                    </ul>
+                  </div>
+                )}
                 {diff && !diff.upToDate && (
                   <p className="author-hint">
                     {diff.newCourse ? "New course. " : ""}
