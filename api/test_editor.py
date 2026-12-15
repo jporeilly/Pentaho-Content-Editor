@@ -553,7 +553,18 @@ def test_publish_with_commit_pushes_authoring_repo(publish_env, client, tmp_path
 
     # Change the course, then Commit & Publish.
     (core.COURSES_DIR / "sample" / "01-intro" / "guide.md").write_text("# Intro\n\nEdited.\n")
+    # The distribution repo was seeded apart from this authoring history,
+    # so its course.json and old.md are content this checkout never had:
+    # the stale-copy guard refuses (nothing committed anywhere) until the
+    # override is sent.
     r = client.post("/api/courses/sample/publish", json={"commit": True, "message": "editor edits"})
+    assert r.status_code == 409
+    assert [f["kind"] for f in r.json()["detail"]["stale"]] == ["lineage"]
+    log = subprocess.run(["git", "log", "--oneline", "main"], cwd=str(origin2),
+                         capture_output=True, text=True, check=True).stdout
+    assert "editor edits" not in log
+    r = client.post("/api/courses/sample/publish",
+                    json={"commit": True, "message": "editor edits", "force": True})
     body = r.json()
     assert r.status_code == 200 and body["ok"] is True
     assert body["authoring"]["committed"] is True

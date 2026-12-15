@@ -494,6 +494,19 @@ a course-root `README.md`, which is the internal ops runbook; nested
 `jporeilly@users.noreply.github.com` — GH007 email privacy blocks the
 hotmail address.
 
+**Publish refuses a stale copy** (`api/publish_guard.py`). Publish
+replaces the course folder in Pentaho-Courses wholesale, so a checkout on
+a PR branch once took developer-ai-specialty back a version (2026-12-11),
+and the next publish from main then overwrote the branch's lab times.
+Before anything is committed, four checks: course version lower than
+published, branch not `main`, behind `origin/main` for this course, and
+*lineage* - a published file about to be overwritten or deleted whose git
+blob id this checkout's history has never held. Any finding is a 409 with
+`detail.stale`; `force: true` is the override, and the UI sends it only
+from the **⚠ Publish anyway** button the refusal arms. A check that cannot
+run is a finding (`unchecked`), never a pass. A no-change publish is not
+checked. Pinned by `api/test_publish_guard.py` (replays 12-11).
+
 **⇣ Pull is the other direction** (`routers/repo.py`, `POST
 /api/repo/pull`), shown beside the Courses pill only while the checkout
 is behind. Fetch, then `git rebase --autostash @{u}`, never `pull` (the

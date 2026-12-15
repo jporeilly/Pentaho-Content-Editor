@@ -13,7 +13,31 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Publish refuses a copy older than the published course.** On
+  2026-12-11 the header's Publish ran from a Content Manager checkout
+  sitting on a PR branch and took developer-ai-specialty from 0.1.14 back
+  to 0.1.13 in Pentaho-Courses, rolling back exam.json and the pictures
+  and dropping a diagram; the next publish, from main, then overwrote the
+  owner's lab times the branch had carried. Neither said a word. Before
+  it changes anything, Publish now checks (`api/publish_guard.py`):
+  - **version**: course.json's version is lower than the published one;
+  - **branch**: the checkout is not on `main`;
+  - **behind**: `origin/main` has commits to this course the checkout lacks;
+  - **lineage**: a published file the publish would overwrite or delete
+    holds content this checkout's git history has never had, so it came
+    from elsewhere. This compares git blob ids, so it needs no record of
+    which commit each publish came from, and it is the check that catches
+    the second overwrite too (from main, up to date, newer version).
+
+  Any finding refuses the publish with 409 before the authoring commit,
+  naming every reason; a check that cannot run (a failed fetch) refuses
+  rather than passes. The header's button then reads **⚠ Publish anyway**
+  and only that click sends the override (`force`), the same shape as
+  Save's conflict. *Check changes* in Course settings lists the findings
+  up front. A course with nothing to change is never refused. Pinned by
+  `api/test_publish_guard.py`, which replays 12-11 and the follow-up.
 
 ## [1.33.0] - 2026-12-08
 

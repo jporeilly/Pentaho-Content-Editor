@@ -2,6 +2,8 @@
 // The base URL is configurable via VITE_EDITOR_API but defaults to the
 // local uvicorn dev port.
 
+import { blockedFrom, type StaleFinding } from "./publishGuard";
+
 const API_BASE =
   (import.meta as any).env?.VITE_EDITOR_API ?? "http://localhost:8000";
 
@@ -88,6 +90,9 @@ export interface PublishDiff {
   removed: string[];
   /** Gitignored files Publish leaves out (not counted as changes). */
   skippedIgnored?: string[];
+  /** Why this copy may be older than the published one (publish_guard).
+   *  Non-empty means Publish will refuse without the override. */
+  stale?: StaleFinding[];
 }
 
 export interface PublishResult {
@@ -99,6 +104,8 @@ export interface PublishResult {
   authoring?: { committed: boolean; commit?: string; upToDate?: boolean } | null;
   /** Gitignored files this publish left out. */
   skippedIgnored?: string[];
+  /** Guard findings this publish went past on the override. */
+  overrode?: string[];
 }
 
 export type Provider = "ollama" | "anthropic" | "openai";
@@ -425,14 +432,20 @@ export const api = {
     return json(await fetch(`${API_BASE}/api/courses/${course}/publish/diff`));
   },
 
-  async publishCourse(course: string, message?: string, commit = false): Promise<PublishResult> {
-    return json(
-      await fetch(`${API_BASE}/api/courses/${course}/publish`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: message || null, commit }),
-      }),
-    );
+  /** Throws PublishBlocked when the stale-copy guard refuses; `force`
+   *  is the override, sent only after the author has seen the reasons. */
+  async publishCourse(course: string, message?: string, commit = false, force = false): Promise<PublishResult> {
+    const res = await fetch(`${API_BASE}/api/courses/${course}/publish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: message || null, commit, force }),
+    });
+    if (res.status === 409) {
+      const data = await res.clone().json().catch(() => null);
+      const blocked = blockedFrom(res.status, (data as { detail?: unknown } | null)?.detail);
+      if (blocked) throw blocked;
+    }
+    return json(res);
   },
 
   async publishTag(tag: string, message?: string): Promise<{ ok: boolean; tag: string; commit: string }> {

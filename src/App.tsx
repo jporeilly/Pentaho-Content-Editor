@@ -35,6 +35,7 @@ import { Menu } from "./Menu";
 import { toggleHeadingAt } from "./headingTracking";
 import { pebButtonState } from "./pebButton";
 import { skippedIgnoredNote } from "./publishNote";
+import { blockedStatus, overrodeNote, PublishBlocked, type StaleFinding } from "./publishGuard";
 import { restoreCaret } from "./caret";
 import { useEditorTheme, EDITOR_THEMES } from "./theme";
 import { handleMarkdownKey } from "./markdownKeys";
@@ -236,6 +237,11 @@ export function App() {
   // this course's folder in the authoring repo (and pushes), then
   // publishes it to the distribution repo VMs sync from.
   const [publishing, setPublishing] = useState(false);
+  // Set when the stale-copy guard refused this course's publish: the
+  // button becomes "Publish anyway", and only that click sends `force`.
+  // Any other course starts unarmed.
+  const [publishBlocked, setPublishBlocked] = useState<StaleFinding[] | null>(null);
+  useEffect(() => { setPublishBlocked(null); }, [course]);
   // Hand this course to the Exam Bank. A launch and nothing more:
   // the bank opens its own window, reads the course from the repo root
   // it is given, and the editor stops being involved. Deliberately not
@@ -281,10 +287,12 @@ export function App() {
 
   async function publishAll() {
     if (!course) return;
+    const force = publishBlocked !== null;
     setPublishing(true);
-    setStatus("Publishing…");
+    setStatus(force ? "Publishing anyway…" : "Publishing…");
     try {
-      const r = await api.publishCourse(course, undefined, true);
+      const r = await api.publishCourse(course, undefined, true, force);
+      setPublishBlocked(null);
       const a = r.authoring;
       const authorNote = a
         ? a.committed
@@ -295,8 +303,15 @@ export function App() {
         ? "distribution up to date"
         : `distribution ${r.commit.slice(0, 7)}`;
       const skipped = skippedIgnoredNote(r.skippedIgnored);
-      setStatus(`✓ Published — ${authorNote}, ${distNote}` + (skipped ? ` · ${skipped}` : ""));
+      const overrode = overrodeNote(r.overrode);
+      setStatus(`✓ Published — ${authorNote}, ${distNote}` + (skipped ? ` · ${skipped}` : "")
+        + (overrode ? ` · ${overrode}` : ""));
     } catch (e) {
+      if (e instanceof PublishBlocked) {
+        setPublishBlocked(e.findings);
+        setStatus(blockedStatus(e.findings));
+        return;
+      }
       setStatus(`✗ Publish failed: ${(e as Error).message}`);
     } finally {
       setPublishing(false);
@@ -718,12 +733,15 @@ export function App() {
         </button>
         <button
           type="button"
-          className="author-tool role-accent"
+          className={`author-tool ${publishBlocked ? "role-bad" : "role-accent"}`}
           onClick={publishAll}
           disabled={working || publishing || !course}
-          title="One click, whole loop: commit + push the authoring repo, then publish this course to the distribution repo VMs sync from"
+          title={publishBlocked
+            ? "Not published: this copy may be older than the published course. Click to publish it anyway.\n\n"
+              + publishBlocked.map((f) => f.message).join("\n\n")
+            : "One click, whole loop: commit + push the authoring repo, then publish this course to the distribution repo VMs sync from"}
         >
-          {publishing ? "Publishing…" : "⇧ Publish"}
+          {publishing ? "Publishing…" : publishBlocked ? "⚠ Publish anyway" : "⇧ Publish"}
         </button>
         <div className="author-header-spacer" />
         <Menu
