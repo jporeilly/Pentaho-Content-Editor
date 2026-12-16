@@ -13,6 +13,10 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.34.0] - 2026-12-16
+
 ### Added
 
 - **Publish refuses a copy older than the published course.** On
@@ -38,6 +42,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
   Save's conflict. *Check changes* in Course settings lists the findings
   up front. A course with nothing to change is never refused. Pinned by
   `api/test_publish_guard.py`, which replays 12-11 and the follow-up.
+
 
 ## [1.33.0] - 2026-12-08
 
