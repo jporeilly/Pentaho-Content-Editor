@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 import core
+import edition
 import tools
 import providers
 from core import (
@@ -163,7 +164,7 @@ def create_lab(course: str, req: NewLabRequest) -> Structure:
                 "--topic", req.topic or "Workshops",
                 "--kind", "page" if req.kind == "page" else "workshop",
             ],
-            cwd=str(core.REPO_ROOT),
+            cwd=str(core.REPO_ROOT), env=core.script_env(),
             check=True,
             capture_output=True,
             text=True,
@@ -242,7 +243,7 @@ def generate_lab(course: str, req: GenerateLabRequest) -> GeneratedLab:
         raise HTTPException(400, "Lab title is required")
     kind = "page" if req.kind == "page" else "workshop"
 
-    system = "You are a technical curriculum author for hands-on Pentaho workshops."
+    system = f"You are a technical curriculum author for hands-on {edition.current().subject} workshops."
     ground, sources = _ground(f"{title}. {req.outline or ''}")
     # course.json `platform` ("windows11": COURSE-STANDARD 3.5) keeps a
     # macOS / Linux tab out of the draft.

@@ -40,6 +40,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 import core
+import edition
 import paths
 import publish_guard
 import tools
@@ -47,8 +48,17 @@ from core import _course_dir
 
 router = APIRouter()
 
-REPO_URL = "https://github.com/jporeilly/Pentaho-Courses.git"
-REPO_REF = "main"
+# The edition's course repository (edition.py). None when the edition has
+# none yet: Publish then refuses, and never falls back to another
+# edition's repository.
+REPO_URL = edition.current().publish_url
+REPO_REF = edition.current().publish_ref
+
+# A file at the root of a course repository naming the edition it
+# belongs to, one word. A repository with no such file is the default
+# edition's, which is how the repository that existed before editions
+# stays valid with no change.
+REPO_MARKER = ".edition"
 CACHE_DIR = paths.state_dir() / ".publish-cache"
 GIT_TIMEOUT_SECS = 180
 
@@ -83,13 +93,62 @@ def _git(args: list[str], cwd: Path | None = None) -> str:
     return proc.stdout.strip()
 
 
+def _require_repo() -> str:
+    """The repository Publish sends to, or a 409 that says there is none."""
+    if not REPO_URL:
+        raise HTTPException(
+            409,
+            f"The {edition.current().app_name} has no course repository yet, so "
+            "Publish is off. Nothing was sent anywhere. Download the course as a "
+            ".zip from Course settings in the meantime.",
+        )
+    return REPO_URL
+
+
+def repo_edition(clone: Path) -> str:
+    """The edition a course repository says it belongs to."""
+    try:
+        word = (clone / REPO_MARKER).read_text(encoding="utf-8").strip()
+    except OSError:
+        return edition.DEFAULT_ID
+    return word or edition.DEFAULT_ID
+
+
+def _require_own_repo(clone: Path) -> None:
+    """Refuse a repository of another edition, before anything is copied.
+
+    The course's own marker is checked when it is opened (`_course_dir`).
+    This is the other half: the place it is going. One wrong address
+    would otherwise put one product's courses in another's repository,
+    and the default edition's is public."""
+    theirs = repo_edition(clone)
+    ours = edition.current().id
+    if theirs != ours:
+        raise HTTPException(
+            409,
+            f"The course repository belongs to the {theirs} edition, and this is "
+            f"the {ours} edition's editor. Nothing was sent. A repository says "
+            f"which edition it is in a `{REPO_MARKER}` file at its root.",
+        )
+
+
 def _fresh_clone() -> Path:
-    """Return the cache clone, freshly synced to origin/REPO_REF.
+    """Return the cache clone, freshly synced to origin/REPO_REF, after
+    checking it is this edition's repository.
+    """
+    clone = _synced_clone()
+    _require_own_repo(clone)
+    return clone
+
+
+def _synced_clone() -> Path:
+    """The cache clone, freshly synced to origin/REPO_REF.
 
     Any failure updating an existing cache wipes it and retries with one
     fresh clone (heals stale locks / interrupted fetches), mirroring the
     learner app's git-cache behaviour.
     """
+    _require_repo()
     cache = CACHE_DIR
     if (cache / ".git").is_dir():
         try:
@@ -219,7 +278,8 @@ def _diff_course(local_files: dict[str, Path], remote_files: dict[str, Path]) ->
 
 @router.get("/api/publish/config")
 def publish_config() -> dict[str, Any]:
-    return {"url": REPO_URL, "ref": REPO_REF}
+    return {"url": REPO_URL, "ref": REPO_REF, "edition": edition.current().id,
+            "name": edition.current().publish_name, "enabled": bool(REPO_URL)}
 
 
 @router.get("/api/courses/{course}/publish/diff")
@@ -265,14 +325,14 @@ def _commit_authoring(course: str, message: str) -> dict[str, Any]:
     anything else the author has staged or modified in the repo is
     left untouched. No-op when the folder has no changes.
     """
-    root = core.REPO_ROOT
-    spec = f"courses/{course}"
+    root = core.courses_repo_root()
+    spec = (core.COURSES_DIR / course).resolve().relative_to(root.resolve()).as_posix()
     _git(["add", "--", spec], root)
     if not _git(["status", "--porcelain", "--", spec], root).strip():
         return {"committed": False, "upToDate": True}
     _git([
-        "-c", "user.name=Pentaho Content Editor",
-        "-c", "user.email=jporeilly@users.noreply.github.com",
+        "-c", f"user.name={edition.current().app_name}",
+        "-c", f"user.email={edition.current().commit_email}",
         "commit", "-m", message, "--", spec,
     ], root)
     commit = _git(["rev-parse", "HEAD"], root)
@@ -330,8 +390,8 @@ def publish_course(course: str, body: PublishBody | None = None) -> dict[str, An
 
     _git(["add", "-A", "--", course], clone)
     _git([
-        "-c", "user.name=Pentaho Content Editor",
-        "-c", "user.email=jporeilly@users.noreply.github.com",
+        "-c", f"user.name={edition.current().app_name}",
+        "-c", f"user.email={edition.current().commit_email}",
         "commit", "-m", message,
     ], clone)
     commit = _git(["rev-parse", "HEAD"], clone)
@@ -365,8 +425,8 @@ def publish_tag(body: TagBody) -> dict[str, Any]:
     if existing.strip():
         raise HTTPException(409, f"Tag '{tag}' already exists.")
     message = (body.message or f"Workshop release {tag}").strip()
-    _git(["-c", "user.name=Pentaho Content Editor",
-          "-c", "user.email=jporeilly@users.noreply.github.com",
+    _git(["-c", f"user.name={edition.current().app_name}",
+          "-c", f"user.email={edition.current().commit_email}",
           "tag", "-a", tag, "-m", message], clone)
     _git(["push", "--quiet", "origin", tag], clone)
     return {"ok": True, "tag": tag, "commit": _git(["rev-parse", "HEAD"], clone)}

@@ -16,8 +16,12 @@ Resolution order, and the reason for each step:
    behaving exactly as it always has: same settings.json, same
    .publish-cache, no migration, no surprise when a dev machine suddenly
    reads different settings than it wrote yesterday.
-3. ``%APPDATA%\\Pentaho Content Editor`` — the installed case, which
+3. ``%APPDATA%\\<the edition's name>`` — the installed case, which
    step 2 falls out of by failing to write.
+
+An edition other than the default keeps its checkout state in
+``api/.state-<edition>`` (step 2), so two editions run from one checkout
+never share settings. See edition.py.
 
 Writability is PROBED, not inferred from the path. "Am I under Program
 Files?" is a guess that breaks for a per-user install, a portable copy on
@@ -30,6 +34,8 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
+
+import edition
 
 API_DIR = Path(__file__).resolve().parent
 
@@ -51,8 +57,19 @@ def _per_user() -> Path:
     """The per-user data directory, by platform convention."""
     if sys.platform == "win32":
         base = os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming")
-        return Path(base) / "Pentaho Content Editor"
-    return Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / "pentaho-content-editor"
+        return Path(base) / edition.current().state_dir_name
+    return Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / edition.current().state_dir_xdg
+
+
+def _checkout() -> Path:
+    """Where a checkout keeps its state: ``api/`` for the default edition,
+    as it always has, and a folder of its own for any other. Two editions
+    run from one checkout would otherwise share settings, the manager's
+    path and the publish clone."""
+    this = edition.current()
+    if this.id == edition.DEFAULT_ID:
+        return API_DIR
+    return API_DIR / f".state-{this.id}"
 
 
 def state_dir() -> Path:
@@ -69,7 +86,7 @@ def state_dir() -> Path:
     if explicit:
         chosen = Path(explicit).expanduser()
     elif API_DIR.is_dir() and _writable(API_DIR):
-        chosen = API_DIR
+        chosen = _checkout()
     else:
         chosen = _per_user()
 

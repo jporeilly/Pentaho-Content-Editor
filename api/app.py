@@ -1,4 +1,4 @@
-"""Pentaho Content Editor API — FastAPI backend for the visual editor.
+"""Content Editor API — FastAPI backend for the visual editor.
 
 A thin, local read/write service over the repo's ``courses/`` folder so
 the React editor (which reuses the Engine's own MarkdownBody for a
@@ -31,9 +31,10 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 import core
+import edition
 from routers import courses, labs, assets, ai, settings, imports, export, publish, setup, repo, peb
 
-app = FastAPI(title="Pentaho Content Editor API")
+app = FastAPI(title=f"{edition.current().app_name} API")
 
 # The Vite dev server (author frontend) runs on a different port, so
 # allow cross-origin from localhost during development.
@@ -52,6 +53,9 @@ for _module in (courses, labs, assets, ai, settings, imports, export, publish, s
 def health() -> dict[str, Any]:
     return {
         "ok": True,
+        # The pages compare this with the edition they were built as, and
+        # refuse to work against a backend of another edition.
+        "edition": edition.current().id,
         "coursesDir": str(core.COURSES_DIR),
         "exists": core.COURSES_DIR.exists(),
         # The one thing a packaged editor must be able to say while it is

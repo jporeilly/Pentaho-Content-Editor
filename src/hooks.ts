@@ -23,6 +23,8 @@ import {
 } from "./api";
 import { parseFindings, tagLocated, type Finding } from "./reviewFindings";
 import { restoreCaret } from "./caret";
+import { edition } from "./edition";
+import { backendEdition } from "./editions";
 import { DEFAULT_FIGURE_WIDTH, houseFigure, pictureWidth } from "./houseFigure";
 
 /** A completed AI review: the findings to mark with, and the raw answer
@@ -142,6 +144,9 @@ export function useRepoStatus() {
 
 export function useCourses(setStatus: (s: string) => void) {
   const [apiUp, setApiUp] = useState<boolean | null>(null);
+  // Set when the backend is another edition's: the pages then load no
+  // course at all. See backendEdition() in src/editions.ts.
+  const [wrongEdition, setWrongEdition] = useState<string | null>(null);
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [course, setCourse] = useState<string>("");
   const [lab, setLab] = useState<string>("");
@@ -158,8 +163,13 @@ export function useCourses(setStatus: (s: string) => void) {
   useEffect(() => {
     api
       .health()
-      .then(() => {
+      .then((h) => {
         setApiUp(true);
+        const theirs = backendEdition(h);
+        if (theirs !== edition.id) {
+          setWrongEdition(theirs);
+          return [];
+        }
         return api.listCourses();
       })
       .then((cs) => {
@@ -234,7 +244,7 @@ export function useCourses(setStatus: (s: string) => void) {
     return kept;
   }, [course, lab]);
 
-  return { apiUp, courses, setCourses, course, setCourse, lab, setLab, glossary, courseVersion, coursePlatform, onCourseCreated, refreshFromDisk };
+  return { apiUp, wrongEdition, courses, setCourses, course, setCourse, lab, setLab, glossary, courseVersion, coursePlatform, onCourseCreated, refreshFromDisk };
 }
 
 // ── Unsaved-draft backup ──────────────────────────────────────────

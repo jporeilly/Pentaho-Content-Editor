@@ -11,6 +11,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 import core
+import edition
 import tools
 from core import _course_dir, _read_json, _write_json, _run_node, _slugify
 from published_secrets import published_secrets, refusal
@@ -30,6 +31,10 @@ def list_courses() -> list[dict[str, str]]:
                 meta = _read_json(cj)
             except ValueError:
                 meta = {}
+            # Only this edition's courses. A folder shared with another
+            # edition's then shows each editor its own and nothing else.
+            if not edition.owns(meta):
+                continue
             out.append({"id": child.name, "title": meta.get("title", child.name)})
     return out
 
@@ -63,6 +68,12 @@ def create_course(req: NewCourseRequest) -> dict[str, str]:
     if not (core.COURSES_DIR / slug / "course.json").exists():
         raise HTTPException(500, "Course scaffold produced no course.json")
     meta = _read_json(core.COURSES_DIR / slug / "course.json")
+    # The scaffolder marks a course with its edition. If it did not (an
+    # older manager), mark it here: an unmarked course would belong to
+    # the default edition and vanish from this editor's list.
+    if not edition.owns(meta):
+        meta[edition.COURSE_KEY] = edition.current().id
+        _write_json(core.COURSES_DIR / slug / "course.json", meta)
     return {"id": slug, "title": meta.get("title", title)}
 
 
@@ -229,6 +240,7 @@ def verify_course(course: str) -> dict[str, Any]:
         )
     proc = subprocess.run(
         [node, "scripts/verify-course.mjs", course, "--standard"],
-        cwd=str(core.REPO_ROOT), capture_output=True, text=True, encoding="utf-8", timeout=60,
+        cwd=str(core.REPO_ROOT), env=core.script_env(),
+        capture_output=True, text=True, encoding="utf-8", timeout=60,
     )
     return {"ok": proc.returncode == 0, "output": (proc.stdout + proc.stderr).strip()}

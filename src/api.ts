@@ -229,7 +229,7 @@ export const api = {
     return json(await fetch(`${API_BASE}/api/repo/pull`, { method: "POST" }));
   },
 
-  async health(): Promise<{ ok: boolean; coursesDir: string; needsSetup?: boolean }> {
+  async health(): Promise<{ ok: boolean; coursesDir: string; needsSetup?: boolean; edition?: string }> {
     return json(await fetch(`${API_BASE}/api/health`));
   },
 

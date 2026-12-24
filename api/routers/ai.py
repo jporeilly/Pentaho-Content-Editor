@@ -10,6 +10,7 @@ import re
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+import edition
 import providers
 from core import _ground, _clean_generated, grounded_prompt, Source
 
@@ -33,7 +34,7 @@ def rewrite(req: RewriteRequest) -> RewriteResponse:
     text = req.text.strip()
     if not text:
         raise HTTPException(400, "Nothing to rewrite — select some text first.")
-    system = "You are an expert technical editor for hands-on Pentaho workshop guides."
+    system = f"You are an expert technical editor for hands-on {edition.current().subject} workshop guides."
     instr = req.instruction or (
         "Improve clarity and flow and fix any grammar, keeping the same meaning."
     )
@@ -42,7 +43,7 @@ def rewrite(req: RewriteRequest) -> RewriteResponse:
         f"Rewrite the passage below. {instr} Preserve all Markdown structure "
         "(headings, `> **Note:**`-style callouts, fenced code blocks, lists, "
         "links, and `::: tabs` blocks). Output ONLY the rewritten passage — no "
-        "preamble, no code fence around the whole thing.",
+        f"preamble, no code fence around the whole thing.{edition.forbidden_note()}",
         ground,
         text,
         "PASSAGE",
@@ -226,7 +227,7 @@ def review_lab(req: ReviewRequest) -> ReviewResponse:
     body = req.body.strip()
     if not body:
         raise HTTPException(400, "Nothing to review.")
-    system = "You are a senior instructional designer reviewing hands-on Pentaho workshop labs."
+    system = f"You are a senior instructional designer reviewing hands-on {edition.current().subject} workshop labs."
     prompt = (
         "Review this lab guide and report concrete, actionable problems: "
         "clarity, technical accuracy, missing or out-of-order steps, and "
@@ -234,9 +235,9 @@ def review_lab(req: ReviewRequest) -> ReviewResponse:
         "course standard too: a workshop opens with a `> **Warning:**` banner "
         "(`#### Workshop - <Title>`, What you'll do, Prerequisites, Estimated "
         "time), gives checkpoints the learner can verify, has at least one "
-        "Under the hood panel and ends with Lab Files; American English; UI "
-        "labels in bold exactly as PDI shows them; no filler words and no "
-        "unsourced claims. Check the calls to action against the "
+        f"Under the hood panel and ends with Lab Files; {edition.current().english_name}; UI "
+        f"labels in bold exactly as {edition.current().product} shows them; no filler words and no "
+        f"unsourced claims.{edition.forbidden_note()} Check the calls to action against the "
         "standard's phrasebook: a button, tab or option is selected (never "
         "click, hit or choose), a check box selected or cleared, a key "
         "pressed and in backticks, a menu path one bold span, every result "
@@ -305,9 +306,9 @@ def chat(req: ChatRequest) -> ChatResponse:
     if not req.messages:
         raise HTTPException(400, "No messages.")
     system = (
-        "You are a helpful assistant embedded in a Pentaho course-authoring tool. "
-        "Help the author write and improve lab content and answer Pentaho / PDI "
-        "questions. Use Markdown; put code in fenced blocks. Be concise."
+        f"You are a helpful assistant embedded in a {edition.current().subject} course-authoring tool. "
+        f"Help the author write and improve lab content and answer {edition.current().chat_scope} "
+        f"questions. Use Markdown; put code in fenced blocks. Be concise.{edition.forbidden_note()}"
     )
     if req.context and req.context.strip():
         system += f"\n\nThe author is currently editing this lab (for reference):\n{req.context[:4000]}"

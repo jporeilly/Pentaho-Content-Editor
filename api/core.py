@@ -27,6 +27,8 @@ from pydantic import BaseModel
 
 import providers
 import mcp
+import edition
+import paths
 import seed
 import tools
 
@@ -56,7 +58,7 @@ import tools
 # constants stay bound to wherever we looked, `repo_problem()` says what
 # is wrong with it, and the UI offers a folder picker.
 EDITOR_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_REPO = EDITOR_ROOT.parent / "Pentaho-Content-Manager"
+DEFAULT_REPO = EDITOR_ROOT.parent / edition.current().manager_checkout
 
 
 def installer_hint() -> Path | None:
@@ -91,7 +93,7 @@ def installer_hint() -> Path | None:
         for view in views:
             try:
                 with winreg.OpenKey(
-                    hive, r"SOFTWARE\Pentaho\ContentEditor", 0, winreg.KEY_READ | view
+                    hive, edition.current().editor_key, 0, winreg.KEY_READ | view
                 ) as key:
                     value, _ = winreg.QueryValueEx(key, "PcmRepo")
             except OSError:
@@ -117,8 +119,73 @@ def _resolve_repo_root() -> Path:
     return DEFAULT_REPO.resolve()
 
 
+def _courses_dir(root: Path) -> Path:
+    """Where the courses are, given the manager's folder.
+
+    First answer wins: PCM_COURSES_DIR in the environment, the saved
+    `coursesDir` setting, then the edition's default. For the default
+    edition that is ``<manager>/courses``, as it always was. For any
+    other it is a ``courses`` folder in the editor's own state folder:
+    the manager's repository holds the default edition's courses, and
+    another product's must never be scaffolded in beside them. An author
+    then names the real folder with the variable or the setting.
+
+    The manager's scripts read the same variable (`script_env`), so a
+    course is scaffolded and verified where the editor lists it.
+    """
+    return _courses_elsewhere() or root / "courses"
+
+
+def _courses_elsewhere() -> Path | None:
+    """The courses folder when something puts it outside the manager's
+    own ``courses``: the variable, the setting, or an edition other than
+    the default. None when nothing does."""
+    from_env = os.environ.get("PCM_COURSES_DIR")
+    if from_env:
+        return Path(from_env).expanduser().resolve()
+    saved = providers.load_settings().get("coursesDir")
+    if saved:
+        return Path(str(saved)).expanduser().resolve()
+    if edition.current().id == edition.DEFAULT_ID:
+        return None
+    own = paths.state_dir() / "courses"
+    own.mkdir(parents=True, exist_ok=True)
+    return own
+
+
+def courses_repo_root() -> Path:
+    """The folder git is run in for the courses: the manager's, unless
+    the courses were put somewhere outside it, and then that folder's
+    parent. Commit, pull and the repository status all follow the
+    courses.
+
+    It asks whether the courses were MOVED, never where COURSES_DIR
+    happens to point: with nothing moving them the answer is REPO_ROOT
+    whatever else is true. Deriving it from the two paths sent the pull
+    tests, which stand a temporary clone in as REPO_ROOT, to run git in
+    the real checkout instead."""
+    elsewhere = _courses_elsewhere()
+    if elsewhere is None:
+        return REPO_ROOT
+    try:
+        elsewhere.relative_to(REPO_ROOT.resolve())
+        return REPO_ROOT
+    except ValueError:
+        return elsewhere.parent
+
+
+def script_env() -> dict[str, str]:
+    """The environment for the manager's authoring scripts: this one, plus
+    the edition and the courses folder, so new-course, new-lab,
+    stamp-manifests and verify-course work as this editor does."""
+    env = dict(os.environ)
+    env[edition.ENV_VAR] = edition.current().id
+    env["PCM_COURSES_DIR"] = str(COURSES_DIR)
+    return env
+
+
 REPO_ROOT = _resolve_repo_root()
-COURSES_DIR = REPO_ROOT / "courses"
+COURSES_DIR = _courses_dir(REPO_ROOT)
 
 
 def repo_problem(root: Path | None = None) -> str | None:
@@ -138,7 +205,7 @@ def repo_problem(root: Path | None = None) -> str | None:
     if not (root / "courses").is_dir():
         return (
             f"No courses directory in {root}.\n"
-            "The Pentaho Content Editor edits the Content Manager's courses, so "
+            f"The {edition.current().app_name} edits the Content Manager's courses, so "
             "point it at that repository's root."
         )
     return None
@@ -222,7 +289,7 @@ def find_repo_candidates(limit: int = MAX_CANDIDATES) -> list[dict[str, Any]]:
             # The obvious name first, then anything else one level down
             # that happens to hold courses - a clone renamed on checkout
             # is common, and the folder's contents are the real test.
-            consider(root / "Pentaho-Content-Manager")
+            consider(root / edition.current().manager_checkout)
             for child in list(root.iterdir())[:_MAX_SCAN_PER_ROOT]:
                 if child.name.startswith("."):
                     continue
@@ -253,7 +320,7 @@ def set_repo_root(root: str | Path, persist: bool = True) -> Path:
         raise HTTPException(400, problem)
 
     REPO_ROOT = candidate
-    COURSES_DIR = candidate / "courses"
+    COURSES_DIR = _courses_dir(candidate)
     if persist:
         providers.save_settings({"pcmRepo": str(candidate)})
     return REPO_ROOT
@@ -357,6 +424,19 @@ def _course_dir(course: str) -> Path:
         raise HTTPException(404, f"Course not found: {course}")
     if not (path / "course.json").exists():
         raise HTTPException(404, f"Not a course (no course.json): {course}")
+    # Another edition's course is not this editor's to open, save or
+    # publish. An unreadable course.json is let through: the routes that
+    # read it report that themselves.
+    try:
+        meta = json.loads((path / "course.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        meta = None
+    if isinstance(meta, dict) and not edition.owns(meta):
+        raise HTTPException(
+            404,
+            f"{course} is a course of another edition "
+            f"({edition.of_course(meta)}), not of the {edition.current().app_name}.",
+        )
     return path
 
 
@@ -406,7 +486,7 @@ def _run_node(args: list[str], what: str) -> str:
         )
     try:
         proc = subprocess.run(
-            [node, *args], cwd=str(REPO_ROOT),
+            [node, *args], cwd=str(REPO_ROOT), env=script_env(),
             check=True, capture_output=True, text=True, encoding="utf-8", timeout=45,
         )
         return proc.stdout
@@ -675,7 +755,7 @@ def _write_structure(course_path: Path, topics: list[StructureTopic]) -> None:
 
 def _ground(query: str) -> tuple[str, list[Source]]:
     """When GitBook-MCP grounding is enabled in Settings, search the
-    Pentaho docs and return (reference block, sources). Best-effort — a
+    edition's docs and return (reference block, sources). Best-effort — a
     docs failure never blocks generation. `sources` lets the UI cite the
     docs the model was grounded in.
 
@@ -744,6 +824,91 @@ def _clean_generated(text: str) -> str:
     return t.strip() + "\n"
 
 
+def _browser_lab_prompt(title: str, outline: str | None, kind: str) -> str:
+    """The lab prompt for an edition whose product runs in a browser and
+    has no desktop tool's phrasebook (Kilnmark). Same page shape as the
+    default prompt, so the course checker measures the same things; the
+    product's own words, and none of another product's.
+
+    It tells the model not to invent a screen label. Nothing here knows
+    the product's screens, and a confident wrong label in a step is worse
+    than a plain sentence the author then makes exact."""
+    this = edition.current()
+    outline_block = (
+        f"\nCover these points, in order:\n{outline.strip()}\n" if outline and outline.strip() else ""
+    )
+    if kind == "page":
+        shape = f"""This is a topic PAGE (reading, not a hands-on workshop):
+- The VERY FIRST line must be `# {title}` (a single H1), nothing before it.
+- Then a `<div class="pcm-intro">` block: a blank line, two to four
+  sentences on what the topic covers and why it matters, a blank line,
+  then `</div>`.
+- Then `**What You'll Learn**` and a short bullet list.
+- Then the content. With several sub-topics, use a tab block (below),
+  one tab per sub-topic.
+- Headings organise the content; they are not steps the learner checks off."""
+    else:
+        shape = f"""This is a hands-on WORKSHOP:
+- The VERY FIRST line must be `# {title}` (a single H1), nothing before it.
+- Then the banner, one blockquote: `> **Warning:**`, `>`,
+  `> #### Workshop - {title}`, one or two sentences on what the learner
+  builds and why, `> **What you'll do**` with three to six bullets,
+  `> **Prerequisites:**` (an earlier workshop as a link,
+  `[Its Title](../NN-its-folder/guide.md)`), and
+  `> **Estimated time:** N minutes`.
+- Each `## ` or `### ` heading is a hands-on step the learner checks off.
+  Number the actions, one per line, with every setting and value given:
+  the steps build the WHOLE result, every node, setting, edge and save.
+- Word every action the same way in every workshop:
+  * Step 1 opens {this.product} in the browser and opens, or creates, the
+    pipeline or flow the workshop works on.
+  * `Add a **Name** node to the canvas.` / `Open the **Name** node.` /
+    `Set **Setting** to `x`.` / a grid as a markdown table /
+    `Join **A** to **B** with an edge.` / `Save the pipeline.` /
+    `Run the pipeline.`
+  * A button, tab or option is SELECTED (never click, hit or choose); a
+    check box is selected or CLEARED; a key is PRESSED and goes in
+    backticks (`Ctrl+S`); a menu path is one bold span.
+  * Use a screen label only when the points above or the documentation
+    give it. Where you do not know the exact label, say what to do in
+    plain words and end the line with `<!-- check label -->`. Never
+    invent a label, a node name or a setting.
+  * Never two callouts back to back.
+- Where the learner can see a result, add a `> **Success:** Checkpoint:`
+  callout saying exactly what they should see (row counts, values); every
+  Success callout starts with the word `Checkpoint:`.
+- After at least one key action, add a `> **Under the hood:**` callout
+  with a `#### ` title: what the engine actually did, ending with a
+  `**Why it matters:**` sentence.
+- End with a `## Lab Files` section listing the files to download, or
+  `_No bundled files for this lab._`."""
+    return f"""Write a complete lab guide in GitHub-flavored Markdown for a lab titled "{title}".
+{outline_block}
+{shape}
+
+Language and formatting, in every guide:
+{this.english}
+- Short, plain sentences. No "simply", "just" or "easy", and no
+  marketing or unsourced business claims: state only what is true.
+- A pipeline is nodes joined by edges. A flow runs pipelines and other
+  tasks in order.
+{edition.forbidden_rule()}
+- Screen labels in bold, exactly as {this.product} shows them.
+- File names, field names, values and paths in backticks; commands and
+  code in fenced blocks with a language tag.
+- All sample data is made up. Never use a real person's or company's name.
+- Callouts start `> **Note:**`, `> **Tip:**`, `> **Warning:**`,
+  `> **Success:**` or `> **Under the hood:**`, and every callout has a body.
+- For numbered steps with alternatives, use a tab block: a line
+  `::: tabs`, then `### Tab Title` sub-headings, closed by a line `:::`.
+- Do NOT include image references or `![...]` markdown: the author adds
+  screenshots afterward, with alt text and a caption. Never invent image
+  filenames.
+
+Output ONLY the Markdown body: no preamble, no commentary, and do NOT wrap
+the whole thing in a code fence."""
+
+
 def _lab_prompt(title: str, outline: str | None, kind: str, platform: str | None = None) -> str:
     """The prompt for an AI-drafted lab, written to the course standard
     (the Content Manager's docs/COURSE-STANDARD.md). It asks for the page
@@ -755,7 +920,12 @@ def _lab_prompt(title: str, outline: str | None, kind: str, platform: str | None
     A course whose course.json sets `platform: "windows11"` (the
     standard's section 3.5) gets a Windows-only draft: the Start PDI
     PowerShell block on its own and no macOS / Linux tab, because
-    otherwise the draft is exactly what that course has to undo."""
+    otherwise the draft is exactly what that course has to undo.
+
+    An edition that forbids another product's words gets the browser
+    prompt instead: everything below is the default product's phrasebook."""
+    if edition.current().forbidden_words:
+        return _browser_lab_prompt(title, outline, kind)
     if platform == "windows11":
         start_spoon = """  * Step 1 starts Spoon: `1. Start Spoon with the **Start PDI** button
     below, or from PowerShell:` then a `powershell` block

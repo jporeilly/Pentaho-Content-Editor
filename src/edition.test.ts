@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { edition as engineEdition } from "@app/edition";
 import { EDITIONS as ENGINE_EDITIONS } from "@app/edition/editions";
 import { edition } from "./edition";
-import { EDITOR_EDITIONS, KILNMARK, PENTAHO, resolveEditorEdition } from "./editions";
+import { EDITOR_EDITIONS, KILNMARK, PENTAHO, backendEdition, resolveEditorEdition } from "./editions";
 import { BLOCKS } from "./Toolbar";
 
 // The editor builds as editions, on the same switch as the Engine it
@@ -52,6 +52,21 @@ describe("the editor's editions", () => {
     expect(resolveEditorEdition("kilnmark")).toBe(KILNMARK);
     expect(() => resolveEditorEdition("Kilnmark")).toThrow(/Unknown edition/);
     expect(() => resolveEditorEdition("other")).toThrow(/Unknown edition/);
+  });
+
+  it("reads a backend's edition, and takes an old backend for the default's", () => {
+    expect(backendEdition({ edition: "kilnmark" })).toBe("kilnmark");
+    expect(backendEdition({})).toBe("pentaho");
+    expect(backendEdition(null)).toBe("pentaho");
+  });
+
+  it("holds the same forbidden words as the backend's edition file", () => {
+    // api/edition.py keeps its own copy for the writing prompts. Two
+    // lists drift, so this reads the Python and compares.
+    const py = readFileSync(here("../api/edition.py"), "utf8");
+    const block = /KILNMARK = Edition\([\s\S]*?forbidden_words=\(([\s\S]*?)\),\n\)/.exec(py)?.[1] ?? "";
+    const words = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+    expect(words).toEqual(ENGINE_EDITIONS.kilnmark.forbiddenWords);
   });
 
   it("gives each edition its own name", () => {

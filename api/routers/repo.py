@@ -80,7 +80,7 @@ def repo_status(fetch: bool = False) -> dict[str, Any]:
       diverged  both
       current   in step
     """
-    root = core.REPO_ROOT
+    root = core.courses_repo_root()
     out: dict[str, Any] = {
         "path": str(root),
         "name": root.name,
@@ -208,7 +208,7 @@ def repo_pull() -> dict[str, Any]:
         result["detail"] = "Already up to date."
         return result
 
-    root = core.REPO_ROOT
+    root = core.courses_repo_root()
     upstream = status["upstream"]
     if status["dirty"]:
         _, incoming = _git(["-c", "core.quotepath=off", "diff", "--name-only", f"HEAD...{upstream}"], root)

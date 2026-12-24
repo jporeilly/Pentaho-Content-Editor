@@ -131,6 +131,14 @@ export const EDITOR_EDITIONS: Record<EditionId, EditorEdition> = {
 
 export const DEFAULT_EDITION: EditionId = "pentaho";
 
+/** The edition a backend says it is, from its /api/health answer. One
+ *  that says nothing predates editions, so it is the default's. The
+ *  pages compare this with their own edition and load no course from a
+ *  backend of another: it would list that edition's courses, or none. */
+export function backendEdition(health: { edition?: string } | null | undefined): string {
+  return health?.edition || DEFAULT_EDITION;
+}
+
 function unknownEdition(value: string): never {
   throw new Error(`Unknown edition "${value}". Known editions: ${Object.keys(EDITOR_EDITIONS).join(", ")}.`);
 }

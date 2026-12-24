@@ -45,6 +45,8 @@ import os
 import shutil
 from pathlib import Path
 
+import edition
+
 # Where a bundled tool would live: <install>/tools/<name>/... — set by the
 # desktop shell, which knows its own resource directory.
 BUNDLE_DIR = Path(os.environ.get("EDITOR_TOOLS_DIR") or (Path(__file__).resolve().parents[1] / "tools"))
@@ -60,8 +62,11 @@ _PCM_SHAPES = {"git": ("mingit/cmd/git.exe",), "node": ("node/node.exe",)}
 # The publisher key every installer in this suite writes its location to;
 # the default value is the install directory. Set by the Content
 # Manager's own NSIS, and read here rather than guessed, because
-# per-machine and per-user installs land in different places.
-_PCM_KEY = r"SOFTWARE\Pentaho Presales Engineering\Pentaho Content Manager"
+# per-machine and per-user installs land in different places. Each
+# edition's manager has its own key (edition.py), so an editor finds the
+# manager of ITS edition and never another's.
+def _pcm_key() -> str:
+    return edition.current().manager_key
 
 
 def pcm_install() -> Path | None:
@@ -81,15 +86,18 @@ def pcm_install() -> Path | None:
         import winreg
     except ImportError:
         return None
-    for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
-        try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _PCM_KEY, 0, winreg.KEY_READ | view) as key:
-                value, _ = winreg.QueryValueEx(key, "")
-        except OSError:
-            continue
-        path = Path(str(value).strip('"'))
-        if path.is_dir():
-            return path
+    # Both hives: an all-users install writes the key to HKLM, an install
+    # for one account writes it to HKCU. This account's own comes first.
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+            try:
+                with winreg.OpenKey(hive, _pcm_key(), 0, winreg.KEY_READ | view) as key:
+                    value, _ = winreg.QueryValueEx(key, "")
+            except OSError:
+                continue
+            path = Path(str(value).strip('"'))
+            if path.is_dir():
+                return path
     return None
 
 

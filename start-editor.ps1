@@ -1,16 +1,25 @@
-# Start the Pentaho Content Editor: the FastAPI backend and the Vite UI.
+# Start the Content Editor: the FastAPI backend and the Vite UI.
 #
-# The editor is its own project, but it edits the Pentaho Content
-# Manager's courses, so the Content Manager must be installed first.
-# Both halves find it the same way: the sibling directory by default,
-# or $env:PCM_REPO when it lives elsewhere.
+# The editor is its own project, but it edits the Content Manager's
+# courses, so the Content Manager must be installed first. Both halves
+# find it the same way: the sibling directory by default, or
+# $env:PCM_REPO when it lives elsewhere.
+#
+# -Edition starts it as another edition (docs/EDITIONS.md): the pages,
+# the backend and the manager's scripts all take the one name. An
+# edition other than the default keeps its courses outside the manager's
+# folder; -CoursesDir (or $env:PCM_COURSES_DIR) says where. One edition
+# runs at a time: both use the same two ports.
 #
 # ASCII only on purpose - em-dashes break PowerShell 5.1 parsing.
 
 [CmdletBinding()]
 param(
     [switch]$Stop,
-    [switch]$NoBrowser
+    [switch]$NoBrowser,
+    [ValidateSet("pentaho", "kilnmark")]
+    [string]$Edition = "",
+    [string]$CoursesDir = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,23 +56,37 @@ function Stop-Editor {
 
 if ($Stop) { Stop-Editor; return }
 
+# The edition, for both halves: they are started from this process and
+# inherit its environment. An empty name is the default edition.
+if (-not $Edition) { $Edition = if ($env:VITE_PCM_EDITION) { $env:VITE_PCM_EDITION } else { "pentaho" } }
+$env:VITE_PCM_EDITION = $Edition
+if ($CoursesDir) { $env:PCM_COURSES_DIR = $CoursesDir }
+$editorName = if ($Edition -eq "kilnmark") { "Kilnmark Content Editor" } else { "Pentaho Content Editor" }
+
 # Where the Content Manager lives, and therefore the courses.
 $pcmRepo = if ($env:PCM_REPO) { $env:PCM_REPO } else { Join-Path (Split-Path $editorRoot -Parent) "Pentaho-Content-Manager" }
 if (-not (Test-Path (Join-Path $pcmRepo "courses"))) {
     Write-Host ""
-    Write-Host "  Cannot find the Pentaho Content Manager's courses at:"
-    Write-Host "    $pcmRepo\courses"
+    Write-Host "  Cannot find the Content Manager at:"
+    Write-Host "    $pcmRepo"
     Write-Host ""
-    Write-Host "  The editor edits that app's courses, so install the Pentaho"
-    Write-Host "  Content Manager first, then set PCM_REPO to its root."
+    Write-Host "  The editor previews with that app and runs its scripts, so"
+    Write-Host "  install the Content Manager first, then set PCM_REPO to its root."
     Write-Host ""
     exit 1
 }
 
 Write-Host ""
-Write-Host "  Pentaho Content Editor"
-Write-Host "  ----------------------"
-Write-Host "  courses: $pcmRepo\courses"
+Write-Host "  $editorName"
+Write-Host "  -----------------------"
+Write-Host "  manager: $pcmRepo"
+if ($env:PCM_COURSES_DIR) {
+    Write-Host "  courses: $env:PCM_COURSES_DIR"
+} elseif ($Edition -eq "pentaho") {
+    Write-Host "  courses: $pcmRepo\courses"
+} else {
+    Write-Host "  courses: the editor's own folder (name another with -CoursesDir)"
+}
 
 $python = Join-Path $editorRoot "api\.venv\Scripts\python.exe"
 if (-not (Test-Path $python)) {

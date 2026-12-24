@@ -23,6 +23,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import edition
 import paths
 
 # In a checkout this resolves to api/settings.json, exactly where it has
@@ -45,11 +46,12 @@ DEFAULTS: dict[str, Any] = {
     "anthropic": {"model": "claude-opus-4-8"},
     "openai": {"model": "gpt-4o"},
     # GitBook MCP grounding: when enabled, AI generation/rewrite is
-    # grounded in the Pentaho docs via the site's ~gitbook/mcp endpoint.
-    "docs": {"enabled": False, "url": "https://docs.pentaho.com/~gitbook/mcp"},
+    # grounded in the edition's docs via the site's ~gitbook/mcp endpoint
+    # (edition.py; an edition with no docs search has no address here).
+    "docs": {"enabled": False, "url": edition.current().docs_url},
 }
 
-_SETTING_KEYS = ("provider", "pcmRepo", "ollama", "anthropic", "openai", "docs")
+_SETTING_KEYS = ("provider", "pcmRepo", "coursesDir", "ollama", "anthropic", "openai", "docs")
 
 PROVIDERS = ("ollama", "anthropic", "openai")
 

@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File
 from pydantic import BaseModel
 
 import core
+import edition
 import providers
 import extract
 from core import (
@@ -85,7 +86,7 @@ async def import_outline(file: UploadFile = File(...)) -> ImportOutlineResponse:
     except extract.ExtractError as e:
         raise HTTPException(400, str(e))
 
-    prompt = f"""From the source document below, design a hands-on Pentaho
+    prompt = f"""From the source document below, design a hands-on {edition.current().subject}
 workshop course. Propose a clear course title, 1-4 topics, and 3-8 labs
 total distributed across the topics. Each lab needs a short imperative
 title and a one-sentence summary of what the learner will do.
@@ -145,7 +146,7 @@ def import_build(req: ImportBuildRequest) -> ImportBuildResponse:
 
     # 2. For each lab: scaffold it, then generate its body from the outline
     #    + source excerpt.
-    system = "You are a technical curriculum author for hands-on Pentaho workshops."
+    system = f"You are a technical curriculum author for hands-on {edition.current().subject} workshops."
     context = source[:_MAX_CONTEXT_CHARS]
     count = 0
     all_sources: dict[str, Source] = {}  # unique by url

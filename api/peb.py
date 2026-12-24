@@ -45,6 +45,7 @@ import sys
 from pathlib import Path
 
 import core
+import edition
 
 # Where an installed bank will register itself - the key its own plan
 # names for the installer, not this suite's publisher key.
@@ -54,10 +55,15 @@ import core
 # below is what answers. Reading it now costs one failed registry open
 # and means the button starts preferring a real install the day one
 # exists, with no change here.
-_PEB_KEY = r"SOFTWARE\Pentaho\ExamBank"
+# Each edition has its own bank (edition.py): the key, the program and the
+# checkout names all come from it, so one edition's editor never opens
+# another's bank.
+def _peb_key() -> str:
+    return edition.current().exam_bank_key
 
 # The launcher inside an install, most specific first.
-_INSTALL_SHAPES = ("pentaho-exam-bank.exe", "exam-bank.exe")
+def _install_shapes() -> tuple[str, ...]:
+    return edition.current().exam_bank_exes
 
 # What a CHECKOUT is launched with. `run.bat` is the bank's own front
 # door: it loads .env, frees a stale port, activates the venv and repairs
@@ -86,7 +92,8 @@ _CHECKOUT_LAUNCHER = "run.bat"
 # rename still has a perfectly good bank on it, and the button going dead
 # because a sibling checkout was not renamed on the same day is a failure
 # with nothing on screen to explain it.
-_CHECKOUT_NAMES = ("Pentaho-Exam-Bank", "Pentaho-Question-Bank", "question_bank")
+def _checkout_names() -> tuple[str, ...]:
+    return edition.current().exam_bank_checkouts
 
 # The package directory inside a checkout, and the same story: `exam_bank`
 # after the rename, `question_bank` before it.
@@ -134,7 +141,7 @@ def install() -> Path | None:
         return None
     for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
         try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _PEB_KEY, 0, winreg.KEY_READ | view) as key:
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _peb_key(), 0, winreg.KEY_READ | view) as key:
                 value, _ = winreg.QueryValueEx(key, "")
         except OSError:
             continue
@@ -158,7 +165,7 @@ def checkout() -> Path | None:
         path = Path(override).expanduser()
         return path if _is_checkout(path) else None
     for parent in (core.REPO_ROOT.parent, _EDITOR_ROOT.parent):
-        for name in _CHECKOUT_NAMES:
+        for name in _checkout_names():
             candidate = parent / name
             if _is_checkout(candidate):
                 return candidate
@@ -181,7 +188,7 @@ def find() -> dict[str, object]:
     """
     installed = install()
     if installed:
-        for shape in _INSTALL_SHAPES:
+        for shape in _install_shapes():
             exe = installed / shape
             if exe.is_file():
                 return {"kind": "installed", "path": str(installed), "launcher": str(exe)}

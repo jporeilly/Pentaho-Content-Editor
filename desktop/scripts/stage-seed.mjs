@@ -287,9 +287,21 @@ writeFileSync(
 if (opts.check) {
   const run = (args) => spawnSync(process.execPath, args, { cwd: seedRoot, encoding: "utf8" });
   const broken = /ERR_MODULE_NOT_FOUND|ERR_UNKNOWN_FILE_EXTENSION|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find (module|package)/;
+  // Every module the walk found under scripts/lib and src, not a named
+  // one: which TypeScript the scripts import is the manager's business
+  // and it moves (courseTracks.ts until the editions work, the edition
+  // list after it). The entry scripts themselves are left out here -
+  // importing one runs it - and verify-course is run for real below.
+  const modules = [...seen]
+    .map((file) => relative(pcm, file).split(sep).join("/"))
+    .filter((rel) => rel.startsWith("scripts/lib/") || rel.startsWith("src/"))
+    .sort();
+  if (!modules.some((rel) => rel.endsWith(".ts"))) {
+    fail("the scripts import no TypeScript module - the walk has missed what verify-course.mjs needs.");
+  }
   const probes = [
     ["a scripts import", ["--input-type=module", "-e",
-      "await import('./scripts/lib/course-authoring.mjs'); await import('./src/content/courseTracks.ts');"]],
+      modules.map((rel) => `await import('./${rel}');`).join(" ")]],
     ["verify-course.mjs", ["scripts/verify-course.mjs", courses[0]]],
   ];
   for (const [label, args] of probes) {

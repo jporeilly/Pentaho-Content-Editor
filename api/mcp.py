@@ -14,6 +14,8 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+import edition
+
 
 class McpError(Exception):
     pass
@@ -112,7 +114,7 @@ def search(endpoint: str, query: str, limit: int = 5, timeout: int = 15) -> list
     # Fallback: dump raw text items as a single snippet.
     texts = [item["text"] for item in content if item.get("type") == "text" and item.get("text")]
     if texts:
-        return [{"title": "Pentaho docs", "url": "", "snippet": "\n".join(texts)[:1500]}]
+        return [{"title": edition.current().docs_title, "url": "", "snippet": "\n".join(texts)[:1500]}]
     return []
 
 
@@ -124,4 +126,4 @@ def as_context(hits: list[dict[str, str]]) -> str:
     for h in hits:
         head = h["title"] + (f" ({h['url']})" if h.get("url") else "")
         parts.append(f"- {head}\n  {h['snippet']}")
-    return "Relevant Pentaho documentation (ground your answer in this):\n" + "\n".join(parts)
+    return edition.current().docs_heading + "\n" + "\n".join(parts)

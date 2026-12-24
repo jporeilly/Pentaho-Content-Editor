@@ -202,7 +202,7 @@ export function App() {
       default: return "Courses · no checkout";
     }
   }, [repo]);
-  const { apiUp, courses, setCourses, course, setCourse, lab, setLab, glossary, courseVersion, coursePlatform, onCourseCreated, refreshFromDisk } =
+  const { apiUp, wrongEdition, courses, setCourses, course, setCourse, lab, setLab, glossary, courseVersion, coursePlatform, onCourseCreated, refreshFromDisk } =
     useCourses(setStatus);
   const {
     detail, setDetail, body, setBody, setDirty, dirty, saving, save,
@@ -673,6 +673,22 @@ export function App() {
   // "there are no courses".
   if (setup && !setup.valid) {
     return <SetupPane setup={setup} onReady={() => window.location.reload()} />;
+  }
+
+  if (wrongEdition) {
+    return (
+      <div className="author-splash">
+        <h1>{edition.appName}</h1>
+        <p className="author-error">
+          The editor API at {api.base || "this address"} is the {wrongEdition} edition's,
+          and these pages are the {edition.id} edition's.
+        </p>
+        <p>
+          No course was loaded. Stop that API and start this edition's:{" "}
+          <code>.\start-editor.ps1 -Edition {edition.id}</code>
+        </p>
+      </div>
+    );
   }
 
   if (apiUp === false) {

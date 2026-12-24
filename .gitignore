@@ -40,3 +40,9 @@ api/settings.json
 # the Publish feature.
 api/.publish-cache/
 api/.pytest_cache/
+
+# An edition other than the default keeps its checkout state apart
+# (api/paths.py), and an installer build names its edition in the STAGED
+# copy only (desktop/scripts/stage-app.ps1), never here.
+api/.state-*/
+api/edition.txt

@@ -53,6 +53,13 @@ def repos(tmp_path, monkeypatch):
     git(tmp_path, "clone", "-q", str(origin), str(mine))
     git(mine, "config", "user.name", "Test")
     git(mine, "config", "user.email", "test@example.com")
+    # The route's own git runs with this machine's settings, and the
+    # checks below run with autocrlf off. Where the machine has it on (a
+    # MinGit install does), a rebase that is undone writes the guide back
+    # with CRLF and `status` then reports it modified or not by the luck
+    # of the index's timestamps: this test failed about one long run in
+    # two. Settle it in the clone, where both read it.
+    git(mine, "config", "core.autocrlf", "false")
     monkeypatch.setattr(core, "REPO_ROOT", mine)
     return {"seed": seed, "mine": mine}
 

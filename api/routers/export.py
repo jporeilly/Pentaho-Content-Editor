@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 import core
+import edition
 from core import _course_dir
 
 router = APIRouter()
@@ -40,6 +41,14 @@ def install_course(course: str) -> dict[str, Any]:
     """Run the install-course script locally so the course lands in this
     machine's app content dir (to preview it in the real app)."""
     _course_dir(course)  # 404 if unknown
+    if edition.current().id != edition.DEFAULT_ID:
+        # install-course writes into the default edition's learner app.
+        # Until the script takes an edition, this one says so and stops.
+        raise HTTPException(
+            409,
+            f"Installing a course into the {edition.current().manager_name} from "
+            "the editor is not built yet. Download the course as a .zip instead.",
+        )
     if sys.platform.startswith("win"):
         cmd = [
             "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
