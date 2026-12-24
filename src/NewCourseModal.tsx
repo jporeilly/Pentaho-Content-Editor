@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { api } from "./api";
 import { Modal } from "./Modal";
+import { edition } from "./edition";
 
 interface NewCourseModalProps {
   onClose: () => void;
@@ -53,7 +54,7 @@ export function NewCourseModal({ onClose, onCreated }: NewCourseModalProps) {
           className="author-input"
           value={title}
           autoFocus
-          placeholder="e.g. Pentaho Data Integration Basics"
+          placeholder={edition.placeholders.courseTitle}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") create(); }}
         />

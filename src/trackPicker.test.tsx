@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 //
-// Course settings picks a course's TRACK by name (PDI, BA, Architect) from
-// the Content Manager's one list, instead of a free colour picker whose
+// Course settings picks a course's TRACK by name from the Content
+// Manager's one list (the edition's: PDI, BA, Architect in the default
+// one, a learning path each in Kilnmark), instead of a free colour picker whose
 // default (#16a34a) was no track at all. The colour is the course's
 // category mark for learners; the Content Manager's own tests fail any
 // course whose colour is not a track's.
@@ -54,12 +55,15 @@ afterEach(() => {
 
 describe("the track picker", () => {
   it("offers every track by name, and no free colour picker", async () => {
-    await open({ title: "A course", theme: { accent: "#b91c1c" } });
+    // The tracks are the edition's, so the test takes its examples from
+    // the list and passes as either edition.
+    const first = COURSE_TRACKS[0];
+    await open({ title: "A course", theme: { accent: first.colour } });
     expect(tracks().map((b) => b.textContent)).toEqual(COURSE_TRACKS.map((t) => t.label));
     expect(document.querySelector('input[type="color"]')).toBeNull();
     // The label is the Content Manager's to choose (it has renamed it once);
-    // the test pins WHICH track the colour selects, by id.
-    expect(pressed()).toBe(COURSE_TRACKS.find((t) => t.id === "pdi")!.label);
+    // the test pins WHICH track the colour selects.
+    expect(pressed()).toBe(first.label);
   });
 
   it("says so when a course's colour is no track, and selects nothing", async () => {
@@ -70,14 +74,15 @@ describe("the track picker", () => {
 
   it("saves the chosen track's colour as theme.accent", async () => {
     await open({ title: "A course", theme: { accent: "#1d4ed8" } });
-    const ba = tracks().find((b) => b.textContent === "BA - Business Analytics")!;
-    act(() => ba.click());
-    expect(pressed()).toBe("BA - Business Analytics");
+    const second = COURSE_TRACKS[1];
+    const button = tracks().find((b) => b.textContent === second.label)!;
+    act(() => button.click());
+    expect(pressed()).toBe(second.label);
 
     const save = [...document.querySelectorAll("button")].find((b) => /^Save/.test(b.textContent ?? ""))!;
     await act(async () => save.click());
     expect(putCourse).toHaveBeenCalled();
-    expect(putCourse.mock.calls[0][1].theme).toEqual({ accent: "#2e7d32" });
+    expect(putCourse.mock.calls[0][1].theme).toEqual({ accent: second.colour });
   });
 });
 

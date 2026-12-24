@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import { BLOCKS, INTERACTIVE_WALKTHROUGH_PLACEHOLDER, WALKTHROUGH_PLACEHOLDER } from "./Toolbar";
 import { parseCalloutTag } from "@app/components/Callout";
 import type { CalloutKind } from "@app/components/Callout";
+import { edition } from "./edition";
 
 // Every callout kind the Engine understands should be reachable from
 // the toolbar. It wasn't: parseCalloutTag mapped seven kinds while the
@@ -80,13 +81,26 @@ describe("toolbar blocks", () => {
     expect(text).not.toContain("loom.com");
   });
 
-  it("emits every env-check profile the Engine branches on", () => {
+  // The panels belong to an edition whose learner app carries the lab
+  // check (src/editions.ts `envCheckBlocks`). One without it offers none,
+  // or an author would insert a panel that draws empty.
+  it.runIf(edition.envCheckBlocks)("emits every env-check profile the Engine branches on", () => {
     const envText = BLOCKS.filter((b) => b.label.startsWith("Env check"))
       .map((b) => b.build("").text)
       .join("");
     for (const mode of ["", "tryit", "server", "ai", "streaming"]) {
       expect(envText).toContain(`data-env-check="${mode}"`);
     }
+  });
+
+  it.runIf(!edition.envCheckBlocks)("offers no env-check panel in an edition without the lab check", () => {
+    expect(BLOCKS.filter((b) => /data-env-check/.test(b.build("").text))).toEqual([]);
+  });
+
+  it("offers the desktop tool's buttons only where the product has one", () => {
+    const desktop = BLOCKS.filter((b) => /data-launch="spoon"|data-graph=/.test(b.build("").text));
+    if (edition.desktopToolBlocks) expect(desktop.length).toBeGreaterThan(0);
+    else expect(desktop).toEqual([]);
   });
 });
 

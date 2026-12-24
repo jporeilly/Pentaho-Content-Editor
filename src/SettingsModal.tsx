@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { api, type Settings, type Provider } from "./api";
 import { Modal } from "./Modal";
+import { edition } from "./edition";
 
 type HwProfile = "auto" | "cpu" | "gpu";
 
@@ -222,14 +223,14 @@ export function SettingsModal({ onClose, onSaved }: SettingsModalProps) {
             )}
 
             <fieldset className="author-fieldset">
-              <legend>Pentaho docs grounding</legend>
+              <legend>{edition.docsLegend}</legend>
               <label className="author-radio" style={{ gridTemplateColumns: "auto 1fr" }}>
                 <input
                   type="checkbox"
                   checked={s.docs.enabled}
                   onChange={(e) => patch({ docs: { ...s.docs, enabled: e.target.checked } })}
                 />
-                <span className="author-radio-label">Ground AI output in the Pentaho docs (GitBook MCP)</span>
+                <span className="author-radio-label">{edition.docsToggle}</span>
                 <span className="author-radio-note">When on, lab generation, import, and rewrite search the docs site and use the results as context.</span>
               </label>
               <label className="author-field">

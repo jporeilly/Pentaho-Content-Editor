@@ -42,6 +42,7 @@ import { handleMarkdownKey } from "./markdownKeys";
 import { WelcomePane } from "./WelcomePane";
 import { useProviderHealth, useCourses, useLab, useAi, useSetup, useRepoStatus } from "./hooks";
 import { SetupPane } from "./SetupPane";
+import { edition } from "./edition";
 
 // Pane floors, in px. Narrower than these and the pane stops being
 // useful: the editor can no longer show a wrapped markdown line, and
@@ -677,7 +678,7 @@ export function App() {
   if (apiUp === false) {
     return (
       <div className="author-splash">
-        <h1>Pentaho Content Editor</h1>
+        <h1>{edition.appName}</h1>
         <p className="author-error">Can’t reach the editor API at {api.base}.</p>
         <p>Start both halves from the repository root:</p>
         <pre>{`.\\start-editor.ps1`}</pre>
@@ -696,7 +697,7 @@ export function App() {
   return (
     <div className="author-root">
       <header className="author-header">
-        <span className="author-brand">Pentaho Content Editor</span>
+        <span className="author-brand">{edition.appName}</span>
         <select
           className="author-select"
           value={course}
@@ -833,7 +834,7 @@ export function App() {
 
       {sources.length > 0 && (
         <div className="author-sources">
-          <span className="author-sources-label">📚 Grounded in Pentaho docs:</span>
+          <span className="author-sources-label">{edition.sourcesLabel}</span>
           {sources.map((s, i) => (
             <a key={i} className="author-source-link" href={s.url} target="_blank" rel="noopener noreferrer" title={s.url}>
               {s.title}

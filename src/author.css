@@ -90,7 +90,7 @@
   --author-bad: #f2879b;
 }
 
-/* Ember - warm dark on the Pentaho amber. */
+/* Ember - warm dark on amber. */
 :root.author-theme-ember {
   --author-bg: #16110d;
   --author-panel: #211a13;
@@ -887,7 +887,7 @@ body {
 .author-palette-row[data-tone="media"]   { --tone: var(--tone-media); }
 .author-palette-row[data-tone="code"]    { --tone: var(--tone-code); }
 .author-palette-row[data-tone="block"]   { --tone: var(--tone-block); }
-.author-palette-row[data-tone="pentaho"] { --tone: var(--tone-pentaho); }
+.author-palette-row[data-tone="product"] { --tone: var(--tone-product); }
 
 /* ── Find & replace ─────────────────────────────────────────────────
    Sits between the insert toolbar and the textarea, so it pushes the
@@ -1000,7 +1000,7 @@ body {
   --tone-media: #22d3ee;
   --tone-code: #4ade80;
   --tone-block: #fb923c;
-  --tone-pentaho: #e879f9;
+  --tone-product: #e879f9;
 }
 /* The light palettes take a deeper cut of each hue: the mid-tones above
    sit at roughly 2:1 on white, which reads as a smudge rather than a
@@ -1013,7 +1013,7 @@ body {
   --tone-media: #0e7490;
   --tone-code: #15803d;
   --tone-block: #c2410c;
-  --tone-pentaho: #a21caf;
+  --tone-product: #a21caf;
 }
 
 .author-menu-btn[data-tone] { position: relative; }
@@ -1052,7 +1052,7 @@ body {
 .author-menu-btn[data-tone="media"],   .author-menu-pop[data-tone="media"]   { --tone: var(--tone-media); }
 .author-menu-btn[data-tone="code"],    .author-menu-pop[data-tone="code"]    { --tone: var(--tone-code); }
 .author-menu-btn[data-tone="block"],   .author-menu-pop[data-tone="block"]   { --tone: var(--tone-block); }
-.author-menu-btn[data-tone="pentaho"], .author-menu-pop[data-tone="pentaho"] { --tone: var(--tone-pentaho); }
+.author-menu-btn[data-tone="product"], .author-menu-pop[data-tone="product"] { --tone: var(--tone-product); }
 
 /* Menu entries read as a list, not as a row of controls.
    `text-align: left` above cannot achieve this on its own: the one
@@ -1445,7 +1445,7 @@ body {
 .tok-media   { color: var(--tone-media); }
 .tok-code    { color: var(--tone-code); }
 .tok-block   { color: var(--tone-block); }
-.tok-pentaho { color: var(--tone-pentaho); }
+.tok-product { color: var(--tone-product); }
 
 /* ── Preview pane ───────────────────────────────────────────────── */
 .author-preview {
@@ -1757,7 +1757,7 @@ textarea.author-input { min-height: 0; }
 /* ── The insert row wraps instead of hiding itself ──────────── */
 /* Measured: 1054px of controls in a 620px editor column, so a THIRD of
    the row sat off-screen behind a horizontal scroller with no visual
-   hint it was there - the Pentaho menu was simply invisible.
+   hint it was there - the product menu was simply invisible.
 
    Wrapping shows everything and collapses back to one row when the
    author widens the column. The height is capped at two rows so this

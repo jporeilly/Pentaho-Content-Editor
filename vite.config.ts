@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { resolveEditorEdition } from "./src/editions";
 
 // The Pentaho Content Editor. A plain browser app - no Tauri runtime -
 // that reads and writes the courses in the Pentaho Content Manager
@@ -50,11 +51,33 @@ const appVersion = (() => {
   }
 })();
 
+// Which edition this build is (src/editions.ts). The manager's Engine
+// reads the same variable, so the editor and the Engine inside it are
+// always one edition. A name that is no edition stops the build here.
+const edition = resolveEditorEdition(process.env.VITE_PCM_EDITION);
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    {
+      // index.html is written for the default edition. Its title shows
+      // until the app draws, and its icon carries the name's first
+      // letter on the edition's tile, so all three follow the edition.
+      name: "pce-edition-page",
+      transformIndexHtml: (html) =>
+        html
+          .replace(/<title>[^<]*<\/title>/, `<title>${edition.appName}</title>`)
+          .replace(/%3E[A-Z]%3C\/text%3E/, `%3E${edition.appName[0]}%3C/text%3E`)
+          .replace(/fill='%23[0-9a-f]{6}'/, `fill='%23${edition.tileColour.slice(1)}'`),
+    },
+  ],
   base: "./",
 
   define: {
+    // Pinned to the value itself, an empty one included, so the choice
+    // in src/edition.ts (and the Engine's, in the manager's
+    // src/edition/index.ts) is settled at build time.
+    "import.meta.env.VITE_PCM_EDITION": JSON.stringify(process.env.VITE_PCM_EDITION ?? ""),
     __APP_VERSION__: JSON.stringify(pkgVersion),
     __PCM_VERSION__: JSON.stringify(appVersion),
   },

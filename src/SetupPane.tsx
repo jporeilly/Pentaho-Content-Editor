@@ -15,6 +15,7 @@
 
 import { useState } from "react";
 import { api, type SetupStatus } from "./api";
+import { edition } from "./edition";
 
 export function SetupPane({ setup, onReady }: { setup: SetupStatus; onReady: () => void }) {
   const [path, setPath] = useState(setup.pcmRepo || setup.defaultRepo);
@@ -42,9 +43,9 @@ export function SetupPane({ setup, onReady }: { setup: SetupStatus; onReady: () 
 
   return (
     <div className="author-splash">
-      <h1>Pentaho Content Editor</h1>
+      <h1>{edition.appName}</h1>
       <p>
-        This editor works on the courses in a <strong>Pentaho Content Manager</strong>{" "}
+        This editor works on the courses in a <strong>{edition.managerName}</strong>{" "}
         checkout — that repository is where courses live and where they are published
         from. Point it at your copy.
       </p>
@@ -86,7 +87,7 @@ export function SetupPane({ setup, onReady }: { setup: SetupStatus; onReady: () 
           className="author-setup-input"
           value={path}
           spellCheck={false}
-          placeholder={setup.defaultRepo || "C:\\path\\to\\Pentaho-Content-Manager"}
+          placeholder={setup.defaultRepo || edition.managerPathExample}
           onChange={(e) => setPath(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") void choose(); }}
           aria-label="Content Manager folder"
@@ -99,8 +100,8 @@ export function SetupPane({ setup, onReady }: { setup: SetupStatus; onReady: () 
       {error && <p className="author-error">{error}</p>}
 
       <p className="author-hint">
-        The folder that contains <code>courses/</code> — typically a clone of{" "}
-        <code>Pentaho-Content-Manager</code>. Setting <code>PCM_REPO</code> in the
+        The folder that contains <code>courses/</code> — {edition.managerCheckoutHint}.
+        Setting <code>PCM_REPO</code> in the
         environment overrides this and skips the question entirely.
       </p>
 

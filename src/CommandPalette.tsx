@@ -72,7 +72,7 @@ export function CommandPalette({ commands, onClose }: CommandPaletteProps) {
               role="option"
               aria-selected={i === selected}
               className={`author-palette-row${i === selected ? " is-selected" : ""}`}
-              data-tone={cmd.group.toLowerCase()}
+              data-tone={cmd.tone ?? cmd.group.toLowerCase()}
               // Mouse move, not enter: entering re-selects a row the
               // pointer merely happens to be resting over when the list
               // re-renders under it, stealing the keyboard's highlight.

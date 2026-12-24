@@ -13,6 +13,7 @@ import {
 } from "./linkButtons";
 import { COURSE_TRACKS, trackForColour } from "@app/content/courseTracks";
 import { CREDENTIAL_WORDS, credentialFor } from "@app/components/credential";
+import { edition } from "./edition";
 
 /** course.json `contact` — the learner app's Contact Us form, which is
  *  always a mailto: handoff to `to`. `webhookUrl` exists in the schema
@@ -513,7 +514,7 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                 <p className="author-hint">
                   Web pages a guide can open in the learner's browser, e.g. the EMQX
                   Dashboard at <code>http://localhost:18083</code>. Put one in a guide
-                  with <strong>Pentaho → Web link button</strong>; it writes{" "}
+                  with <strong>{edition.toolbarGroup} → Web link button</strong>; it writes{" "}
                   <code>&lt;button data-launch="key"&gt;</code>. Removing a link here
                   breaks every button that still names its key.
                 </p>
@@ -555,7 +556,7 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                 <label className="author-field">
                   <span>Send to</span>
                   <input
-                    className="author-input" type="email" placeholder="academy@pentaho.com"
+                    className="author-input" type="email" placeholder={edition.placeholders.contactEmail}
                     value={contact.to ?? ""} onChange={(e) => setContactField("to", e.target.value)}
                   />
                 </label>
@@ -736,7 +737,7 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                           <span>Name as printed</span>
                           <input
                             className="author-input"
-                            placeholder="Pentaho Data Integration Developer - Practitioner Level"
+                            placeholder={edition.placeholders.accreditationTitle}
                             value={cert.title ?? ""}
                             onChange={(e) => setCertField("title", e.target.value)}
                           />
@@ -772,7 +773,7 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                         <label className="author-field">
                           <span>Watermark</span>
                           <input
-                            className="author-input" placeholder="PENTAHO"
+                            className="author-input" placeholder={edition.placeholders.watermark}
                             value={cert.watermark ?? ""}
                             onChange={(e) => setCertField("watermark", e.target.value)}
                           />
@@ -802,7 +803,7 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                           <span>Signatory title</span>
                           <input
                             className="author-input"
-                            placeholder="President Pentaho - A Leo Software Group Company"
+                            placeholder={edition.placeholders.signatoryTitle}
                             value={cert.signatory?.title ?? ""}
                             onChange={(e) => setSignatory("title", e.target.value)}
                           />
@@ -841,7 +842,7 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                 {stale.length > 0 && (
                   <div className="author-hint" role="alert" style={{ color: "var(--author-warn)" }}>
                     <strong>⚠ This copy may be older than the published course.</strong>{" "}
-                    Publish replaces the whole course in Pentaho-Courses, so check these first:
+                    Publish replaces the whole course in {edition.publishTarget}, so check these first:
                     <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
                       {stale.map((f) => <li key={f.kind}>{f.message}</li>)}
                     </ul>
@@ -882,7 +883,7 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                   </button>
                 </div>
                 <p className="author-hint">
-                  Pushes this course to the Pentaho-Courses repo. Provisioned VMs
+                  Pushes this course to {edition.publishTargetRepo}. Provisioned VMs
                   tracking a branch pick changes up on next app launch; VMs pinned
                   to a tag stay frozen until you retag.
                 </p>
@@ -893,7 +894,7 @@ export function CourseSettingsModal({ course, onClose, onSaved, onDeleted }: Cou
                 <p className="author-hint">
                   Permanently deletes <code>courses/{course}/</code> from disk —
                   labs, images, exam, everything. Copies already installed in
-                  the app or published to Pentaho-Courses are not touched.
+                  the app or published to {edition.publishTarget} are not touched.
                   Type <strong>delete</strong> to confirm.
                 </p>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>

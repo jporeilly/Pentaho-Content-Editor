@@ -20,6 +20,9 @@ export interface Command {
   group: string;
   /** The tooltip text; searched, but ranked below label and group. */
   title?: string;
+  /** The colour tone, when it is not the group's own name in lower
+   *  case: the product group's is "product" in every edition. */
+  tone?: string;
   run: () => void;
 }
 

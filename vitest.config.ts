@@ -10,6 +10,10 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const appSrc = resolve(process.env.PCM_REPO ?? here("../Pentaho-Content-Manager"), "src");
 
 export default defineConfig({
+  // The edition under test, pinned as the build pins it (vite.config.ts).
+  define: {
+    "import.meta.env.VITE_PCM_EDITION": JSON.stringify(process.env.VITE_PCM_EDITION ?? ""),
+  },
   resolve: {
     alias: {
       "@app": appSrc,

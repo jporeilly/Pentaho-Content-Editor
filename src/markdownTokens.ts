@@ -25,7 +25,7 @@
 
 export type Tone =
   | "heading" | "callout" | "list" | "text"
-  | "media" | "code" | "block" | "pentaho";
+  | "media" | "code" | "block" | "product";
 
 const escape = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -72,8 +72,8 @@ function inline(text: string): string {
   return out + escape(text.slice(last));
 }
 
-/** Markup carrying a Pentaho behaviour — the inserts whose spelling decides what happens. */
-const PENTAHO = /data-(launch|graph|env-check|path)=/;
+/** Markup carrying a product behaviour — the inserts whose spelling decides what happens. */
+const PRODUCT_TAG = /data-(launch|graph|env-check|path)=/;
 
 /** One source line, coloured, plus what the gutter and the caret need. */
 export interface HighlightedLine {
@@ -142,10 +142,10 @@ export function highlightLines(body: string): HighlightedLine[] {
       continue;
     }
 
-    // ── Pentaho buttons, before the generic HTML rule: these are the
+    // ── Product buttons, before the generic HTML rule: these are the
     // inserts whose exact spelling decides behaviour, so they are worth
     // spotting at a glance.
-    if (PENTAHO.test(line)) { push(span("pentaho", line), false, false); continue; }
+    if (PRODUCT_TAG.test(line)) { push(span("product", line), false, false); continue; }
 
     // ── Headings.
     if (/^\s{0,3}#{1,6}\s/.test(line)) { push(span("heading", line), false, false); continue; }

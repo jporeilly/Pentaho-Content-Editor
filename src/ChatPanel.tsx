@@ -4,6 +4,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api, type Source } from "./api";
+import { edition } from "./edition";
 
 interface Msg {
   role: "user" | "assistant";
@@ -69,7 +70,7 @@ export function ChatPanel({ onClose, context, onInsert, ready, canInsert = true 
       <div className="author-chat-list" ref={listRef}>
         {messages.length === 0 && (
           <p className="author-hint" style={{ padding: 12 }}>
-            Ask about Pentaho / PDI, or for help writing this lab. The assistant
+            Ask about {edition.chatSubject}, or for help writing this lab. The assistant
             can see the lab you're editing.
           </p>
         )}

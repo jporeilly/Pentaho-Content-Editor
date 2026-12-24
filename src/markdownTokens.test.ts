@@ -94,9 +94,9 @@ describe("highlightMarkdown — tones match the insert families", () => {
   it("tones a Pentaho button above the generic HTML rule", () => {
     // These are the inserts whose exact spelling decides behaviour, so
     // they must not disappear into the general run of HTML.
-    expect(toneOf('<button data-launch="spoon" data-path="files/x.ktr">Open</button>')).toBe("pentaho");
-    expect(toneOf('<button data-graph="files/x.ktr">Graph</button>')).toBe("pentaho");
-    expect(toneOf('<div data-env-check="tryit"></div>')).toBe("pentaho");
+    expect(toneOf('<button data-launch="spoon" data-path="files/x.ktr">Open</button>')).toBe("product");
+    expect(toneOf('<button data-graph="files/x.ktr">Graph</button>')).toBe("product");
+    expect(toneOf('<div data-env-check="tryit"></div>')).toBe("product");
   });
 
   it("treats a whole fenced block as code, markers included", () => {

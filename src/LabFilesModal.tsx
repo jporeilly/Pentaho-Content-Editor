@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { Modal } from "./Modal";
+import { productBlocks } from "./productBlocks";
 
 interface LabFilesModalProps {
   course: string;
@@ -66,18 +67,12 @@ export function LabFilesModal({ course, lab, onClose, onInsert }: LabFilesModalP
         files.map((f) => (
           <div key={f} className="author-outline-lab">
             <span className="author-input" style={{ flex: "1 1 auto", background: "transparent", border: "none" }}>{f}</span>
-            {isPipeline(f) && (
-              <>
-                <button type="button" className="author-mini-btn" title="Insert Open-in-PDI button"
-                  onClick={() => onInsert(`<button data-launch="spoon" data-path="files/${f}">Open in Pentaho Data Integration</button>\n\n`)}>
-                  + PDI
-                </button>
-                <button type="button" className="author-mini-btn" title="Insert View-graph button"
-                  onClick={() => onInsert(`<button data-graph="files/${f}">View graph</button>\n\n`)}>
-                  + Graph
-                </button>
-              </>
-            )}
+            {isPipeline(f) && productBlocks.fileInserts.map((b) => (
+              <button key={b.label} type="button" className="author-mini-btn" title={b.title}
+                onClick={() => onInsert(b.build(f))}>
+                {b.label}
+              </button>
+            ))}
             <button type="button" className="author-mini-btn" title="Insert download link"
               onClick={() => onInsert(`[${f}](files/${f})\n\n`)}>
               + Link

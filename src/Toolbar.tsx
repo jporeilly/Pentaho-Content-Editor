@@ -24,6 +24,13 @@ import { TEXT_COLOURS } from "@app/components/textColours";
 import { applyColour } from "./textColour";
 import { restoreCaret } from "./caret";
 import { DEFAULT_FIGURE_WIDTH, houseFigure } from "./houseFigure";
+import { edition } from "./edition";
+import { productBlocks, type ProductBlock } from "./productBlocks";
+
+/** The product group's menu label: the edition's, never a literal. */
+const PRODUCT = edition.toolbarGroup;
+const inProductGroup = (b: ProductBlock): Block =>
+  ({ group: PRODUCT, label: b.label, title: b.title, build: () => ({ text: b.text }) });
 
 // Inline formatting. These share `toggleWrap` with the keyboard
 // shortcuts rather than re-implementing the wrap, so a button and its
@@ -227,7 +234,7 @@ export const BLOCKS: Block[] = [
   { group: "Block", label: "Tidy table", title: "Re-align the table the cursor is in", dialog: "tidy",
     build: () => ({ text: "" }) },
   { group: "Block", label: "Link", title: "Hyperlink",
-    build: (s) => ({ text: `[${s || "link text"}](https://docs.pentaho.com)` }) },
+    build: (s) => ({ text: `[${s || "link text"}](${edition.linkExample})` }) },
   { group: "Block", label: "Divider", title: "Horizontal rule / section break",
     build: () => ({ text: `\n---\n\n` }) },
   { group: "Block", label: "Collapsible", title: "Fold a long aside away behind a one-line summary",
@@ -257,40 +264,25 @@ export const BLOCKS: Block[] = [
   { group: "Text", label: "Right-aligned", title: "Right-align a paragraph",
     build: (s) => ({ text: `<div align="right">\n\n${s || "Right-aligned text."}\n\n</div>\n\n` }) },
 
-  // ── Pentaho ──
-  { group: "Pentaho", label: "Open in PDI", title: "Button that opens a file in Spoon",
-    build: () => ({ text: `<button data-launch="spoon" data-path="files/example.ktr">Open in Pentaho Data Integration</button>\n\n` }) },
+  // ── The product group (edition.toolbarGroup) ──
+  ...productBlocks.launch.map(inProductGroup),
   // A button that opens a web page (EMQX Dashboard, Keycloak, PUC) in the
   // learner's browser. The address lives in course.json `launchers`, so
   // the dialog saves it there and the guide names only its key.
-  { group: "Pentaho", label: "Web link button", title: "Button that opens a web page, e.g. EMQX Dashboard at http://localhost:18083", dialog: "link",
+  { group: PRODUCT, label: "Web link button", title: "Button that opens a web page, e.g. EMQX Dashboard at http://localhost:18083", dialog: "link",
     build: () => ({ text: `<button data-launch="emqx-dashboard">Open EMQX Dashboard</button>
 
 ` }) },
-  { group: "Pentaho", label: "View graph", title: "Button that opens the flowchart viewer",
-    build: () => ({ text: `<button data-graph="files/example.ktr">View graph</button>\n\n` }) },
-  // The live prerequisite panel. Its spelling is the whole point of
-  // having a button: the attribute value picks the profile, and a typo
-  // silently renders the full check instead of the course's own.
-  { group: "Pentaho", label: "Env check — full", title: "Prerequisite panel: every check, including the containers",
-    build: () => ({ text: `<div data-env-check=""></div>\n\n` }) },
-  { group: "Pentaho", label: "Env check — try-it lab", title: "Prerequisite panel: containers + MySQL + PDI + Ollama (the 2-hour lab)",
-    build: () => ({ text: `<div data-env-check="tryit"></div>\n\n` }) },
-  { group: "Pentaho", label: "Env check — server", title: "Prerequisite panel: Pentaho Server + sample data only (BA/CT/ME/SW)",
-    build: () => ({ text: `<div data-env-check="server"></div>\n\n` }) },
-  { group: "Pentaho", label: "Env check — AI", title: "Prerequisite panel: PDI + Ollama + Python + the AI lab services",
-    build: () => ({ text: `<div data-env-check="ai"></div>\n\n` }) },
-  { group: "Pentaho", label: "Env check — streaming", title: "Prerequisite panel: everything plus the MQTT/AMQP brokers",
-    build: () => ({ text: `<div data-env-check="streaming"></div>\n\n` }) },
+  ...productBlocks.graphAndChecks.map(inProductGroup),
   // The sidebar's own marks, inline in a sentence that explains the
   // sidebar. The Engine draws the very components its sidebar draws
   // (sidebarIcons.tsx over there), so these never drift the way 📄 and
   // 🧪 did - emoji are the system font's drawings, not the app's.
-  { group: "Pentaho", label: "Icon — overview page", title: "The sidebar's overview-page icon, inline in the text",
+  { group: PRODUCT, label: "Icon — overview page", title: "The sidebar's overview-page icon, inline in the text",
     build: () => ({ text: `<span data-icon="page"></span>` }) },
-  { group: "Pentaho", label: "Icon — workshop", title: "The sidebar's workshop icon, inline in the text",
+  { group: PRODUCT, label: "Icon — workshop", title: "The sidebar's workshop icon, inline in the text",
     build: () => ({ text: `<span data-icon="workshop"></span>` }) },
-  { group: "Pentaho", label: "Icon — video badge", title: "The sidebar's \"includes a video\" badge, inline in the text",
+  { group: PRODUCT, label: "Icon — video badge", title: "The sidebar's \"includes a video\" badge, inline in the text",
     build: () => ({ text: `<span data-icon="video"></span>` }) },
 
   // ── Standalone (inline) ──
@@ -298,7 +290,12 @@ export const BLOCKS: Block[] = [
     build: (s) => ({ text: `<dfn>${s || "term"}</dfn>` }) },
 ];
 
-const GROUP_ORDER = ["Heading", "Callout", "List", "Text", "Media", "Code", "Block", "Pentaho"];
+
+/** A group's colour tone in author.css. The product group's is
+ *  "product" whatever the edition calls the group. */
+export const toneOf = (group: string) => (group === PRODUCT ? "product" : group.toLowerCase());
+
+const GROUP_ORDER = ["Heading", "Callout", "List", "Text", "Media", "Code", "Block", PRODUCT];
 
 export function Toolbar({ textarea, value, onChange, pages = [], currentSlug, platform, course }: ToolbarProps) {
   const [dialog, setDialog] = useState<"table" | "tabs" | "callout" | "link" | null>(null);
@@ -423,6 +420,7 @@ export function Toolbar({ textarea, value, onChange, pages = [], currentSlug, pl
       id: `${b.group}:${b.label}`,
       label: b.label,
       group: b.group || "Insert",
+      tone: b.group ? toneOf(b.group) : undefined,
       title: b.title,
       run: () => insert(b),
     })),
@@ -592,7 +590,7 @@ export function Toolbar({ textarea, value, onChange, pages = [], currentSlug, pl
         <Menu
           key={group}
           label={group}
-          tone={group.toLowerCase()}
+          tone={toneOf(group)}
           title={`Insert a ${group.toLowerCase()} block`}
           items={byGroup(group).map((b) => ({
             label: b.label,

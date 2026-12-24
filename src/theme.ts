@@ -22,6 +22,7 @@
 // the app's real dark palette rather than an approximation of it.
 
 import { useCallback, useEffect, useState } from "react";
+import { edition } from "./edition";
 
 export type PreviewTheme = "light" | "dark";
 
@@ -41,7 +42,7 @@ export const EDITOR_THEMES: EditorThemeDef[] = [
   { id: "midnight",  label: "Midnight",  hint: "The original dark chrome, green accent",       dark: true  },
   { id: "daylight",  label: "Daylight",  hint: "The original light chrome",                    dark: false },
   { id: "ocean",     label: "Ocean",     hint: "Deep blue, cyan accent",                       dark: true  },
-  { id: "ember",     label: "Ember",     hint: "Warm dark, Pentaho amber accent",              dark: true  },
+  { id: "ember",     label: "Ember",     hint: edition.emberHint, dark: true  },
   { id: "forest",    label: "Forest",    hint: "Muted green, easy for long sessions",          dark: true  },
   { id: "plum",      label: "Plum",      hint: "Dark violet, magenta accent",                  dark: true  },
   { id: "parchment", label: "Parchment", hint: "Warm paper, slate text, teal accent - the Exam Bank's look", dark: false },
