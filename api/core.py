@@ -200,15 +200,39 @@ def repo_problem(root: Path | None = None) -> str | None:
     `scaffolding_available()` is what the UI asks about that.
     """
     root = Path(root) if root is not None else REPO_ROOT
+    ed = edition.current()
     if not root.is_dir():
+        # The unset default is a made-up sibling of the install folder.
+        # For an edition other than the default it also carries the
+        # repository's name, so say what is true instead of quoting it.
+        if ed.id != edition.DEFAULT_ID and root == DEFAULT_REPO.resolve():
+            return "No Content Manager folder has been chosen yet."
         return f"No folder at {root}."
     if not (root / "courses").is_dir():
         return (
             f"No courses directory in {root}.\n"
-            f"The {edition.current().app_name} edits the Content Manager's courses, so "
+            f"The {ed.app_name} edits the Content Manager's courses, so "
             "point it at that repository's root."
         )
+    if ed.id != edition.DEFAULT_ID and not manager_edition_file(root).is_file():
+        # A manager without this edition has scripts that know nothing of
+        # it: they would scaffold a course from the default edition's
+        # templates into that repository's own courses folder. Refuse the
+        # folder here, which also keeps it off the first-run screen's list.
+        return (
+            f"The Content Manager at {root} has no {ed.id} edition "
+            f"(scripts/editions/{ed.id}.json is missing).\n"
+            f"The {ed.app_name} needs it for its page templates and its checker. "
+            "Use a checkout of the branch that has it."
+        )
     return None
+
+
+def manager_edition_file(root: Path) -> Path:
+    """The file a Content Manager checkout carries for this editor's
+    edition (its provisioning identity). Present means the manager's
+    scripts know the edition."""
+    return root / "scripts" / "editions" / f"{edition.current().id}.json"
 
 
 def scaffolding_available(root: Path | None = None) -> bool:

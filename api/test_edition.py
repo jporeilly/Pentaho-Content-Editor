@@ -213,6 +213,47 @@ def test_scripts_are_told_the_edition_and_the_courses_folder(as_edition, courses
     assert env["PCM_COURSES_DIR"] == str(courses)
 
 
+def test_a_manager_without_the_edition_is_refused(tmp_path, monkeypatch, as_edition):
+    """A Kilnmark editor pointed at a manager that has no Kilnmark
+    edition would scaffold with the other edition's scripts, into that
+    repository's own courses. It is refused, and never offered."""
+    plain = tmp_path / "found" / "content-manager"
+    (plain / "courses").mkdir(parents=True)
+    (plain / "scripts").mkdir()
+    (plain / "scripts" / "new-course.mjs").write_text("", encoding="utf-8")
+    with_edition = tmp_path / "found" / "content-manager-kilnmark"
+    (with_edition / "courses").mkdir(parents=True)
+    (with_edition / "scripts" / "editions").mkdir(parents=True)
+    (with_edition / "scripts" / "editions" / "kilnmark.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(core, "_candidate_roots", lambda: [tmp_path / "found"])
+
+    as_edition("kilnmark")
+    problem = core.repo_problem(plain)
+    assert problem and "no kilnmark edition" in problem
+    assert not any(w.lower() in problem.replace(str(plain), "").lower() for w in ("pentaho", "kettle"))
+    assert core.repo_problem(with_edition) is None
+    assert [Path(c["path"]).name for c in core.find_repo_candidates()] == ["content-manager-kilnmark"]
+    with pytest.raises(HTTPException) as refused:
+        core.set_repo_root(plain, persist=False)
+    assert refused.value.status_code == 400
+
+    # The default edition asks for nothing new: both are its to use.
+    as_edition("pentaho")
+    assert core.repo_problem(plain) is None
+    assert len(core.find_repo_candidates()) == 2
+
+
+def test_an_unset_manager_folder_is_reported_without_a_made_up_path(tmp_path, monkeypatch, as_edition):
+    unset = (tmp_path / "install" / "Some-Repository-Name").resolve()
+    monkeypatch.setattr(core, "DEFAULT_REPO", unset)
+    as_edition("kilnmark")
+    assert core.repo_problem(unset) == "No Content Manager folder has been chosen yet."
+    # A folder someone did name is still quoted back to them.
+    assert core.repo_problem(tmp_path / "typed-by-hand") == f"No folder at {tmp_path / 'typed-by-hand'}."
+    as_edition("pentaho")
+    assert core.repo_problem(unset) == f"No folder at {unset}."
+
+
 def test_git_follows_the_courses_when_they_are_outside_the_manager(tmp_path, monkeypatch, as_edition):
     as_edition("pentaho")
     monkeypatch.delenv("PCM_COURSES_DIR", raising=False)
