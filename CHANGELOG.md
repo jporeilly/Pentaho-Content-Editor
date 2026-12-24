@@ -29,6 +29,11 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 - **Courses can live outside the manager's folder** (`PCM_COURSES_DIR`,
   `start-editor.ps1 -CoursesDir`, the `coursesDir` setting). Another
   edition's courses are never scaffolded into the manager's `courses/`.
+- **An edition's editor refuses a manager without that edition**
+  (`scripts/editions/<edition>.json` missing): its scripts would scaffold
+  from the default templates into that repository's own courses. The
+  first-run screen no longer offers such a folder, and an unset folder
+  reads "not chosen yet" instead of a made-up path.
 - **Publish checks the repository's edition** (a `.edition` file at its
   root; none means the default) before anything is copied. The Kilnmark
   edition has no course repository yet, so its Publish refuses and says

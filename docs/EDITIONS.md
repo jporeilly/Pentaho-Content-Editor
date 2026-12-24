@@ -76,6 +76,14 @@ manager's scripts are given the same folder.
 identifier. From a checkout the default edition keeps `api/settings.json`
 as before, and another edition keeps `api/.state-<edition>/`.
 
+**Its manager checkout.** An edition other than the default accepts a
+manager folder only when that folder carries the edition's file,
+`scripts/editions/<edition>.json` (`core.repo_problem`). A manager
+without it has scripts that know nothing of the edition: they would
+scaffold from the default templates into that repository's own
+`courses/`. Such a folder is refused with the reason, and the first-run
+screen never offers it.
+
 **Its manager and exam bank.** `api/tools.py` finds Node and git in the
 manager of its own edition (its registry key, in either hive: an
 all-users install or one for a single account). The Questions button
