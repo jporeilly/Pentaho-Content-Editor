@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { edition } from "./edition";
 import { Modal } from "./Modal";
 import { productBlocks } from "./productBlocks";
 
@@ -36,7 +37,9 @@ export function LabFilesModal({ course, lab, onClose, onInsert }: LabFilesModalP
     }
   }
 
-  const isPipeline = (n: string) => /\.(ktr|kjb)$/i.test(n);
+  // The hint is the edition's; text between backticks is set as code.
+  const hint = edition.labFilesHint.split("`").map((part, i) =>
+    i % 2 ? <code key={i}>{part}</code> : part);
 
   return (
     <Modal
@@ -46,9 +49,7 @@ export function LabFilesModal({ course, lab, onClose, onInsert }: LabFilesModalP
       footer={<button type="button" className="author-tool" onClick={onClose}>Close</button>}
     >
       <p className="author-hint">
-        Files here live in the lab's <code>files/</code> folder. Add
-        <code>.ktr</code>/<code>.kjb</code> transformations or data, then insert a
-        button that opens them in Spoon or the graph viewer.
+        Files here live in the lab's <code>files/</code> folder. {hint}
       </p>
       <div>
         <button type="button" className="author-tool" onClick={() => inputRef.current?.click()} disabled={busy}>
@@ -67,7 +68,7 @@ export function LabFilesModal({ course, lab, onClose, onInsert }: LabFilesModalP
         files.map((f) => (
           <div key={f} className="author-outline-lab">
             <span className="author-input" style={{ flex: "1 1 auto", background: "transparent", border: "none" }}>{f}</span>
-            {isPipeline(f) && productBlocks.fileInserts.map((b) => (
+            {productBlocks.takesInserts(f) && productBlocks.fileInserts.map((b) => (
               <button key={b.label} type="button" className="author-mini-btn" title={b.title}
                 onClick={() => onInsert(b.build(f))}>
                 {b.label}

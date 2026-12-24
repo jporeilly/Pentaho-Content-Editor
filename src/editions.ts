@@ -57,7 +57,14 @@ export interface EditorEdition {
     accreditationTitle: string;
     watermark: string;
     signatoryTitle: string;
+    /** New lab: an example title, and an example outline. */
+    labTitle: string;
+    labOutline: string;
   };
+  /** Lab Files: the button's tooltip, and the hint under the title
+   *  (text between backticks is set as code). */
+  labFilesTitle: string;
+  labFilesHint: string;
   /** The Ember theme's one-line description. */
   emberHint: string;
   /** The page icon's tile, as a hex colour, until the window has its
@@ -87,7 +94,12 @@ export const PENTAHO: EditorEdition = {
     accreditationTitle: "Pentaho Data Integration Developer - Practitioner Level",
     watermark: "PENTAHO",
     signatoryTitle: "President Pentaho - A Leo Software Group Company",
+    labTitle: "e.g. Install Spoon",
+    labOutline: "Points to cover, one per line — e.g. open Spoon; add CSV input; preview; run",
   },
+  labFilesTitle: "Manage this lab's downloadable files (.ktr / .kjb / data)",
+  labFilesHint:
+    "Add `.ktr`/`.kjb` transformations or data, then insert a button that opens them in Spoon or the graph viewer.",
   emberHint: "Warm dark, Pentaho amber accent",
   tileColour: "#0c0c0e",
 };
@@ -119,7 +131,11 @@ export const KILNMARK: EditorEdition = {
     accreditationTitle: "Kilnmark Pipeline Designer - Practitioner",
     watermark: "KILNMARK",
     signatoryTitle: "Title as printed",
+    labTitle: "e.g. Build your first pipeline",
+    labOutline: "Points to cover, one per line, e.g. add a source; filter the rows; run the pipeline; check the result",
   },
+  labFilesTitle: "Manage this lab's downloadable files",
+  labFilesHint: "Add the data files this lab reads and its finished answer, then link them from the guide.",
   emberHint: "Warm dark, amber accent",
   tileColour: "#e6590c",
 };

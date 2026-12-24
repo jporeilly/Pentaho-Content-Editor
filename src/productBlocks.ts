@@ -31,6 +31,8 @@ export interface ProductBlocks {
   graphAndChecks: ProductBlock[];
   /** Lab Files: the inserts for one file. */
   fileInserts: FileInsert[];
+  /** Lab Files: whether a file is one the inserts are for. */
+  takesInserts: (file: string) => boolean;
 }
 
 const PENTAHO_BLOCKS: ProductBlocks = {
@@ -61,11 +63,14 @@ const PENTAHO_BLOCKS: ProductBlocks = {
     { label: "+ Graph", title: "Insert View-graph button",
       build: (f) => `<button data-graph="files/${f}">View graph</button>\n\n` },
   ],
+  takesInserts: (file) => /\.(ktr|kjb)$/i.test(file),
 };
 
 // Kilnmark runs in a browser: a guide links to its pages with the web
 // link button. Its lab check is not built yet.
-const KILNMARK_BLOCKS: ProductBlocks = { launch: [], graphAndChecks: [], fileInserts: [] };
+const KILNMARK_BLOCKS: ProductBlocks = {
+  launch: [], graphAndChecks: [], fileInserts: [], takesInserts: () => false,
+};
 
 export const productBlocks: ProductBlocks =
   import.meta.env.VITE_PCM_EDITION === "kilnmark" ? KILNMARK_BLOCKS : PENTAHO_BLOCKS;

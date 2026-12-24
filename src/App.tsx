@@ -1026,7 +1026,7 @@ export function App() {
                     The file input it opened is KEPT below and still
                     fed by paste and drag-drop, which is how an image
                     actually arrives from a screenshot tool. */}
-                <button type="button" className="author-toolbar-btn" onClick={() => setShowLabFiles(true)} disabled={working} title="Manage this lab's downloadable files (.ktr / .kjb / data)">
+                <button type="button" className="author-toolbar-btn" onClick={() => setShowLabFiles(true)} disabled={working} title={edition.labFilesTitle}>
                   📎 Files
                 </button>
                 {/* Tracking is TWO questions at two scopes — does this

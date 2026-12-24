@@ -106,8 +106,19 @@ describe("product names written into the editor's screens", () => {
   // code lines under src/ that still name a product may go down, never
   // up. Comments and tests are not counted, nor is the edition data
   // (editions.ts, productBlocks.ts).
+  //
+  // A product's TERMS count as well as its name: the first Kilnmark
+  // build was read unpacked and still said "e.g. Install Spoon" in the
+  // new-lab window, which a count of names alone had passed.
   const BASELINE = 0;
-  const NAMES = /pentaho|kilnmark/i;
+  const terms = Object.values(ENGINE_EDITIONS).flatMap((e) => e.forbiddenWords);
+  const NAMES = new RegExp(`pentaho|kilnmark|\\b(${terms.join("|")})\\b`, "i");
+
+  it("counts a product's terms, not only its name", () => {
+    expect(NAMES.test('placeholder="e.g. Install Spoon"')).toBe(true);
+    expect(NAMES.test("const isPipeline = (n) => /\\.(ktr|kjb)$/i.test(n);")).toBe(true);
+    expect(NAMES.test("const shop = whoops(transformationally);")).toBe(false);
+  });
 
   function leaks(): string[] {
     const out: string[] = [];

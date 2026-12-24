@@ -11,6 +11,7 @@
 
 import { useState } from "react";
 import { Modal } from "./Modal";
+import { edition } from "./edition";
 
 export interface LabDraft {
   title: string;
@@ -83,7 +84,7 @@ export function LabModal({ mode, topics, busy, error, onClose, onSubmit }: LabMo
           className="author-input"
           value={title}
           autoFocus
-          placeholder={isAi ? "e.g. Load a CSV into a table" : "e.g. Install Spoon"}
+          placeholder={isAi ? "e.g. Load a CSV into a table" : edition.placeholders.labTitle}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !isAi) submit(); }}
         />
@@ -110,7 +111,7 @@ export function LabModal({ mode, topics, busy, error, onClose, onSubmit }: LabMo
             className="author-input"
             rows={3}
             value={outline}
-            placeholder="Points to cover, one per line — e.g. open Spoon; add CSV input; preview; run"
+            placeholder={edition.placeholders.labOutline}
             onChange={(e) => setOutline(e.target.value)}
           />
         </label>
