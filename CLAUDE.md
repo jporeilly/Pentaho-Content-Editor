@@ -9,6 +9,23 @@ dependencies, version (`package.json`, currently 1.12.0) and
 [`CHANGELOG.md`](CHANGELOG.md). Entries before 1.0.0 live in the learner
 app's changelog, where the editor had no version of its own.
 
+## Editions
+
+One code base builds an editor for more than one product's courses, on
+the Content Manager's switch (since the `claude/kilnmark-edition`
+branch, December 2026). **Never write a product's name into a component,
+a route or a prompt.** The pages read every such word from
+[`src/editions.ts`](src/editions.ts) (`edition` in `src/edition.ts`);
+the backend reads its own from [`api/edition.py`](api/edition.py).
+`VITE_PCM_EDITION` fixes the edition for the pages, the Engine in the
+preview, the backend and the manager's scripts alike. A course carries
+its edition in `course.json`, and an editor shows only its own. Another
+edition's courses never go in the manager's `courses/`
+(`PCM_COURSES_DIR`). Run the frontend tests both ways before a commit:
+`npx vitest run`, then
+`node scripts/with-edition.mjs kilnmark npx vitest run`.
+Full page: [`docs/EDITIONS.md`](docs/EDITIONS.md).
+
 ## It needs the Content Manager installed first
 
 The editor edits *that* app's courses and previews them with *that* app's

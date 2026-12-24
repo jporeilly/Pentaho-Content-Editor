@@ -13,7 +13,38 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Editions.** One code base now builds an editor for each product's
+  courses, on the Content Manager's switch (`VITE_PCM_EDITION`): the
+  default Pentaho Content Editor, unchanged, and a Kilnmark Content
+  Editor. The pages take every product word from `src/editions.ts`, the
+  backend from `api/edition.py`; the two are checked against each other
+  at start-up, and the pages load no course from a backend of another
+  edition. `scripts/with-edition.mjs` and `start-editor.ps1 -Edition`
+  run it as one. Full page: `docs/EDITIONS.md`.
+- **A course belongs to an edition** (`course.json` `edition`; none means
+  the default). An editor lists, opens and publishes only its own
+  edition's courses.
+- **Courses can live outside the manager's folder** (`PCM_COURSES_DIR`,
+  `start-editor.ps1 -CoursesDir`, the `coursesDir` setting). Another
+  edition's courses are never scaffolded into the manager's `courses/`.
+- **Publish checks the repository's edition** (a `.edition` file at its
+  root; none means the default) before anything is copied. The Kilnmark
+  edition has no course repository yet, so its Publish refuses and says
+  nothing was sent.
+- **The Kilnmark edition's installer overlay**
+  (`desktop/src-tauri/tauri.kilnmark.conf.json`, `npm run dist:kilnmark`):
+  its own name, program file, identifier, icon (pencil badge), wizard
+  graphics, licence text and wizard wording. Not built or released.
+
+### Changed
+
+- The manager's install folder is looked up in both registry hives, so
+  an editor finds a manager installed for one account as well as one
+  installed for all.
+- The desktop shell's start-up page and startup report take the app's
+  name from the shell, not from a literal.
 
 ## [1.34.0] - 2026-12-16
 
