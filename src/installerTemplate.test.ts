@@ -103,7 +103,8 @@ describe("the seeded installer", () => {
       template.indexOf('Section "Ollama runtime'),
     );
     const seededBranch = section.indexOf('${FileExists} "$INSTDIR\\seed\\manifest.json"');
-    const warning = section.indexOf("No Pentaho Content Manager checkout was found");
+    // The manager's name is the edition's (hooks.nsh PCE_EDITION_MANAGER).
+    const warning = section.indexOf("No ${PCE_EDITION_MANAGER} checkout was found");
     expect(seededBranch).toBeGreaterThan(-1);
     expect(warning).toBeGreaterThan(seededBranch);
   });
@@ -121,7 +122,8 @@ describe("the course-detection component", () => {
     // editor could never see it - the install claimed the courses were
     // found and the app asked on first run regardless.
     const view = section.indexOf("SetRegView 64");
-    const read = section.indexOf('ReadRegStr $1 HKLM "SOFTWARE\\Pentaho\\ContentEditor" "PcmRepo"');
+    // The key is the edition's (hooks.nsh PCE_EDITION_HINT_KEY).
+    const read = section.indexOf('ReadRegStr $1 HKLM "${PCE_EDITION_HINT_KEY}" "PcmRepo"');
     expect(view).toBeGreaterThan(-1);
     expect(read).toBeGreaterThan(view);
   });

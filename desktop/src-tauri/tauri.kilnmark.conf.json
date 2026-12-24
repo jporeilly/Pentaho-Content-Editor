@@ -1,0 +1,45 @@
+{
+  "$schema": "https://schema.tauri.app/config/2.0.0",
+  "productName": "Kilnmark Content Editor",
+  "mainBinaryName": "kilnmark-content-editor",
+  "identifier": "com.kilnmark.content-editor",
+  "build": {
+    "beforeBuildCommand": "npm run fetch:python && node ../scripts/with-edition.mjs kilnmark npm run build:ui && node ../scripts/with-edition.mjs kilnmark npm run stage:app"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Kilnmark Content Editor",
+        "width": 1500,
+        "height": 950,
+        "minWidth": 1000,
+        "minHeight": 640,
+        "resizable": true,
+        "center": true,
+        "visible": false
+      }
+    ]
+  },
+  "bundle": {
+    "icon": [
+      "icons/kilnmark/32x32.png",
+      "icons/kilnmark/128x128.png",
+      "icons/kilnmark/128x128@2x.png",
+      "icons/kilnmark/icon.ico"
+    ],
+    "shortDescription": "Visual authoring for Kilnmark Content Manager courses",
+    "longDescription": "Edits the lab guides of Kilnmark courses with a live preview drawn by the learner app's own renderer: an insert-block toolbar over the course conventions, a structure tree, Verify and an AI review marked in the source.",
+    "publisher": "Kilnmark Academy",
+    "windows": {
+      "nsis": {
+        "installMode": "both",
+        "installerIcon": "icons/kilnmark/icon.ico",
+        "installerHooks": "nsis/kilnmark-hooks.nsh",
+        "headerImage": "icons/kilnmark/nsis-header.bmp",
+        "sidebarImage": "icons/kilnmark/nsis-sidebar.bmp"
+      }
+    },
+    "licenseFile": "../../LICENSE.kilnmark.txt"
+  }
+}

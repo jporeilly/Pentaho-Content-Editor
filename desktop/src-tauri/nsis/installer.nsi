@@ -791,8 +791,8 @@ SectionEnd
 ; will never run the editor. The app reads this key as a candidate.
 Section "Find my Content Manager courses" SecDetect
   SectionIn 1
-  DetailPrint "Looking for a Pentaho Content Manager checkout..."
-  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\provisioning\find-courses.ps1"'
+  DetailPrint "Looking for a ${PCE_EDITION_MANAGER} checkout..."
+  nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -File "$INSTDIR\provisioning\find-courses.ps1" -KeyPath "HKLM:\${PCE_EDITION_HINT_KEY}"'
   Pop $0
 
   ; Read the hint BACK before claiming anything, and read it the way the
@@ -807,7 +807,7 @@ Section "Find my Content Manager courses" SecDetect
   ; says the script thought it worked; only reading the value back from
   ; the app's own view says it did.
   SetRegView 64
-  ReadRegStr $1 HKLM "SOFTWARE\Pentaho\ContentEditor" "PcmRepo"
+  ReadRegStr $1 HKLM "${PCE_EDITION_HINT_KEY}" "PcmRepo"
   SetRegView default
 
   ${If} $0 <> 0
@@ -821,7 +821,7 @@ Section "Find my Content Manager courses" SecDetect
       DetailPrint "No checkout found - the editor will ask on first run."
       ${If} $PassiveMode <> 1
       ${AndIfNot} ${Silent}
-        MessageBox MB_OK|MB_ICONINFORMATION "No Pentaho Content Manager checkout was found on this machine.$\r$\n$\r$\nThat is not a problem: the editor asks for the folder the first time it runs, and offers whatever it can find then.$\r$\n$\r$\nThe editor edits the Content Manager's courses, so it does need one eventually."
+        MessageBox MB_OK|MB_ICONINFORMATION "No ${PCE_EDITION_MANAGER} checkout was found on this machine.$\r$\n$\r$\nThat is not a problem: the editor asks for the folder the first time it runs, and offers whatever it can find then.$\r$\n$\r$\nThe editor edits the Content Manager's courses, so it does need one eventually."
       ${EndIf}
     ${EndIf}
   ${ElseIfNot} ${FileExists} "$1\courses\*.*"

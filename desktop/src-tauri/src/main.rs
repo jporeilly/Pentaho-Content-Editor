@@ -1,4 +1,5 @@
-// Pentaho Content Editor - desktop shell.
+// The Content Editor - desktop shell (one shell, an edition per build:
+// the name comes from the Tauri config, never from a literal here).
 //
 // The editor itself is unchanged: a FastAPI server that serves the built
 // React SPA and reads and writes a Content Manager checkout's courses.
@@ -313,7 +314,8 @@ fn save_report(handle: tauri::AppHandle) -> serde_json::Value {
     let env = env_report(handle.clone());
 
     let mut out = String::new();
-    out.push_str("Pentaho Content Editor - startup report\n");
+    let product = handle.config().product_name.clone().unwrap_or_else(|| "Content Editor".into());
+    out.push_str(&format!("{product} - startup report\n"));
     out.push_str("=======================================\n\n");
     out.push_str(&format!("version   : {}\n", handle.package_info().version));
     out.push_str(&format!("os        : {} {}\n", std::env::consts::OS, std::env::consts::ARCH));
@@ -457,5 +459,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running the Pentaho Content Editor shell");
+        .expect("error while running the Content Editor shell");
 }

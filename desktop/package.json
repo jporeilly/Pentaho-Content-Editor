@@ -13,10 +13,12 @@
     "tauri:build": "tauri build",
     "tauri:build:fast": "tauri build --config src-tauri/tauri.fast.conf.json",
     "tauri:build:seeded": "tauri build --config src-tauri/tauri.seeded.conf.json",
+    "tauri:build:kilnmark": "tauri build --config src-tauri/tauri.kilnmark.conf.json",
     "collect": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/collect-installer.ps1",
     "collect:seeded": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/collect-installer.ps1 -Suffix seeded",
     "dist": "npm run build:ui && npm run stage:app && npm run tauri:build && npm run collect",
     "dist:fast": "npm run build:ui && npm run stage:app && npm run tauri:build:fast && npm run collect",
+    "dist:kilnmark": "npm run tauri:build:kilnmark && npm run collect",
     "dist:seeded": "npm run build:ui && npm run stage:app && npm run stage:seed && npm run tauri:build:seeded && npm run collect:seeded"
   },
   "devDependencies": {

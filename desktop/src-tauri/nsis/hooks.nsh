@@ -23,6 +23,17 @@
 ; that the install directory is COMPLETELY gone and the markers are
 ; untouched.
 
+; The words that differ by edition. An edition's own hooks file defines
+; them first and then includes this one (kilnmark-hooks.nsh); with
+; nothing defined they are the default edition's. installer.nsi reads
+; them too, after this include.
+!ifndef PCE_EDITION_HINT_KEY
+  !define PCE_EDITION_HINT_ROOT "SOFTWARE\Pentaho"
+  !define PCE_EDITION_HINT_KEY "SOFTWARE\Pentaho\ContentEditor"
+  !define PCE_EDITION_MANAGER "Pentaho Content Manager"
+  !define PCE_EDITION_ID "com.pentaho.content-editor"
+!endif
+
 !macro NSIS_HOOK_PREINSTALL
   ; Upgrading in place. Clearing the old trees first is what stops a
   ; hashed asset from a previous build living on beside the new one -
@@ -36,7 +47,7 @@
   ; uninstaller cannot remove a directory it never shipped.
   RMDir /r "$INSTDIR\tools"
   ; The seed is replaced wholesale too. What an author EDITED lives in
-  ; %APPDATA%\com.pentaho.content-editor\pcm-seed, which nothing here touches.
+  ; %APPDATA%\${PCE_EDITION_ID}\pcm-seed, which nothing here touches.
   RMDir /r "$INSTDIR\seed"
 !macroend
 
@@ -57,10 +68,10 @@
   ; Both views: a 32-bit installer's HKLM\SOFTWARE writes are redirected
   ; into WOW6432Node, and an earlier build left its hint there.
   SetRegView 64
-  DeleteRegKey HKLM "SOFTWARE\Pentaho\ContentEditor"
-  DeleteRegKey /ifempty HKLM "SOFTWARE\Pentaho"
+  DeleteRegKey HKLM "${PCE_EDITION_HINT_KEY}"
+  DeleteRegKey /ifempty HKLM "${PCE_EDITION_HINT_ROOT}"
   SetRegView 32
-  DeleteRegKey HKLM "SOFTWARE\Pentaho\ContentEditor"
-  DeleteRegKey /ifempty HKLM "SOFTWARE\Pentaho"
+  DeleteRegKey HKLM "${PCE_EDITION_HINT_KEY}"
+  DeleteRegKey /ifempty HKLM "${PCE_EDITION_HINT_ROOT}"
   SetRegView default
 !macroend

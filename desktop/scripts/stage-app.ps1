@@ -93,6 +93,27 @@ if ($LASTEXITCODE -ge 8) { throw "robocopy failed staging the api package (exit 
 & robocopy $srcUi $stageUi "/E" "/NFL" "/NDL" "/NJH" "/NJS" "/NP" "/XF" "*.exe" | Out-Null
 if ($LASTEXITCODE -ge 8) { throw "robocopy failed staging the UI (exit $LASTEXITCODE)" }
 
+# The edition. An installed editor has no shell to set VITE_PCM_EDITION
+# in, so the staged backend carries the name in api\edition.txt
+# (api\edition.py reads it). The pages were built with the same variable,
+# and the two must agree, so the built page's title is checked here: a
+# Kilnmark backend around the default edition's pages would be refused at
+# first launch on someone else's machine, and this refuses it now.
+$editionId = if ($env:VITE_PCM_EDITION) { $env:VITE_PCM_EDITION } else { "pentaho" }
+$editionNames = @{ pentaho = "Pentaho Content Editor"; kilnmark = "Kilnmark Content Editor" }
+if (-not $editionNames.ContainsKey($editionId)) { throw "unknown edition '$editionId' in VITE_PCM_EDITION" }
+$marker = Join-Path $stageApi "edition.txt"
+if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force }
+if ($editionId -ne "pentaho") {
+    [System.IO.File]::WriteAllText($marker, $editionId, (New-Object System.Text.UTF8Encoding($false)))
+}
+$pageHtml = [System.IO.File]::ReadAllText((Join-Path $stageUi "index.html"))
+$wantTitle = "<title>" + $editionNames[$editionId] + "</title>"
+if ($pageHtml.IndexOf($wantTitle) -lt 0) {
+    throw "the built pages are not the '$editionId' edition's (no $wantTitle in ui\index.html) - build the UI as this edition first"
+}
+Ok "edition: $editionId"
+
 # boot.py puts api\ on sys.path before importing it. The embeddable
 # runtime's ._pth replaces sys.path outright, so without this the server
 # cannot import app whatever working directory it is given.

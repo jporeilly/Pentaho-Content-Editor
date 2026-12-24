@@ -133,7 +133,8 @@ $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey(
     [Microsoft.Win32.RegistryHive]::LocalMachine,
     [Microsoft.Win32.RegistryView]::Registry64)
 try {
-    $key = $base.CreateSubKey("SOFTWARE\Pentaho\ContentEditor")
+    # The key it was asked for (-KeyPath): each edition has its own.
+    $key = $base.CreateSubKey(($KeyPath -replace '^HKLM:\\', ''))
     try {
         $key.SetValue("PcmRepo", $best.Path, [Microsoft.Win32.RegistryValueKind]::String)
     } finally {

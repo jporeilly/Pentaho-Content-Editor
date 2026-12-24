@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Pentaho Content Editor</title>
+<title>Content Editor</title>
 <!--
   The startup screen.
 
@@ -76,7 +76,7 @@
 </head>
 <body>
 <div class="wrap" id="wrap">
-  <h1>Pentaho Content Editor</h1>
+  <h1 id="name">Content Editor</h1>
   <p class="sub" id="sub">Starting the editor&hellip;</p>
 
   <div class="state"><span class="spinner"></span><span id="msg">Starting the bundled Python runtime</span></div>
@@ -98,6 +98,16 @@
   "use strict";
 
   var HAS_TAURI = !!(window.__TAURI__ && window.__TAURI__.core);
+
+  // The app's name is the edition's, and the shell knows it (its
+  // productName). This page is one file for every edition, so it asks.
+  if (window.__TAURI__ && window.__TAURI__.app && window.__TAURI__.app.getName) {
+    window.__TAURI__.app.getName().then(function (name) {
+      if (!name) return;
+      document.title = name;
+      document.getElementById("name").textContent = name;
+    }, function () {});
+  }
 
   function invoke(cmd) {
     if (!HAS_TAURI) return Promise.reject(new Error("no tauri"));
