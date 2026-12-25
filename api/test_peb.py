@@ -231,3 +231,83 @@ class TestEndpoints:
         body = TestClient(appmod.app).post("/api/peb/launch", json={"course": "sample"}).json()
         assert body["kind"] == "checkout"
         assert body["course"] == "sample"
+
+
+class TestWhereAnInstallIsRegistered:
+    """A bank installed for one person registers under their own hive."""
+
+    class _Key:
+        def __init__(self, value): self.value = value
+        def __enter__(self): return self
+        def __exit__(self, *exc): return False
+
+    def _fake_winreg(self, monkeypatch, registered):
+        """A stand-in registry: {(hive, view): directory}."""
+        import types
+        fake = types.SimpleNamespace(
+            HKEY_CURRENT_USER="HKCU", HKEY_LOCAL_MACHINE="HKLM",
+            KEY_READ=1, KEY_WOW64_64KEY=0x100, KEY_WOW64_32KEY=0x200,
+        )
+        opened = []
+
+        def open_key(hive, path, reserved, access):
+            view = access & ~fake.KEY_READ
+            opened.append((hive, path, view))
+            if (hive, view) not in registered:
+                raise OSError("no such key")
+            return self._Key(registered[(hive, view)])
+
+        fake.OpenKey = open_key
+        fake.QueryValueEx = lambda key, name: (key.value, 1)
+        monkeypatch.setitem(__import__("sys").modules, "winreg", fake)
+        for name in ("PEB_INSTALL_DIR", "PQB_INSTALL_DIR"):
+            monkeypatch.delenv(name, raising=False)
+        return fake, opened
+
+    def test_a_per_user_install_is_found(self, tmp_path, monkeypatch):
+        mine = tmp_path / "mine"
+        mine.mkdir()
+        fake, opened = self._fake_winreg(monkeypatch, {("HKCU", 0x100): str(mine)})
+        assert peb.install() == mine
+        # Under this edition's own key, never another's.
+        assert {path for _, path, _ in opened} == {peb._peb_key()}
+
+    def test_an_all_users_install_is_still_found(self, tmp_path, monkeypatch):
+        shared = tmp_path / "shared"
+        shared.mkdir()
+        self._fake_winreg(monkeypatch, {("HKLM", 0x200): str(shared)})
+        assert peb.install() == shared
+
+    def test_the_persons_own_install_wins_over_the_machines(self, tmp_path, monkeypatch):
+        mine, shared = tmp_path / "mine", tmp_path / "shared"
+        mine.mkdir(); shared.mkdir()
+        self._fake_winreg(monkeypatch, {("HKCU", 0x100): str(mine), ("HKLM", 0x100): str(shared)})
+        assert peb.install() == mine
+
+    def test_a_registration_whose_folder_is_gone_is_passed_over(self, tmp_path, monkeypatch):
+        shared = tmp_path / "shared"
+        shared.mkdir()
+        self._fake_winreg(monkeypatch, {("HKCU", 0x100): str(tmp_path / "gone"),
+                                        ("HKLM", 0x100): str(shared)})
+        assert peb.install() == shared
+
+
+class TestTheCoursesFolderTravelsToo:
+    def test_the_bank_is_told_the_folder_this_editor_works_in(self, env, monkeypatch):
+        # An edition whose courses are not in <manager>/courses has
+        # nothing there for the bank to read. PCM_REPO alone would open
+        # the bank on no course, or on another product's.
+        install = env / "bank"
+        install.mkdir()
+        exe = install / peb._install_shapes()[0]
+        exe.write_text("")
+        monkeypatch.setattr(peb, "install", lambda: install)
+        elsewhere = env / "somewhere-else" / "courses"
+        elsewhere.mkdir(parents=True)
+        monkeypatch.setattr(core, "COURSES_DIR", elsewhere)
+        seen = {}
+        monkeypatch.setattr(peb.subprocess, "Popen", lambda argv, **kw: seen.update(kw) or object())
+        out = peb.launch("sample")
+        assert seen["env"]["PCM_COURSES_DIR"] == str(elsewhere)
+        assert seen["env"]["PEB_COURSE"] == "sample"
+        assert out["kind"] == "installed"

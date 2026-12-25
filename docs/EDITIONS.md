@@ -87,9 +87,14 @@ screen never offers it.
 **Its manager and exam bank.** `api/tools.py` finds Node and git in the
 manager of its own edition (its registry key, in either hive: an
 all-users install or one for a single account). The Questions button
-looks for its own edition's exam bank only. The Kilnmark exam bank does
-not exist yet, so that button finds nothing there, by design: it must
-not open the default edition's bank.
+looks for its own edition's exam bank only (`api/peb.py`): the folder
+its registry key names, in the person's own hive first and then the
+machine's, so a bank installed for one account is found as well as one
+installed for all. It never opens another edition's bank. When it opens
+the bank it sends the course, the manager's folder and the courses
+folder this editor is working in (`PCM_COURSES_DIR`), because an
+edition whose courses are outside the manager's folder has nothing
+under `<manager>/courses` for the bank to read.
 
 **Where it publishes.** `api/edition.py` `publish_url`. Kilnmark has no
 course repository yet, so its Publish refuses, sends nothing and says

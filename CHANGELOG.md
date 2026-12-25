@@ -48,6 +48,10 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 - The manager's install folder is looked up in both registry hives, so
   an editor finds a manager installed for one account as well as one
   installed for all.
+- The Exam Bank's install folder is looked up in both registry hives
+  too, the person's own first, and the Questions button now tells the
+  bank which courses folder the editor is working in
+  (`PCM_COURSES_DIR`).
 - The desktop shell's start-up page and startup report take the app's
   name from the shell, not from a literal.
 

@@ -130,6 +130,12 @@ def install() -> Path | None:
     touching the registry. Both registry views are read for the reason
     `tools.py` gives: this process is 64-bit and the value is written by
     a 32-bit NSIS.
+
+    Both hives too, the person's own first. A bank installed "just for
+    me" cannot write HKEY_LOCAL_MACHINE, so it registers under
+    HKEY_CURRENT_USER; a per-user editor beside it would otherwise never
+    find a bank that is plainly there. The person's own install wins over
+    the machine's, as a per-user install does everywhere else in Windows.
     """
     override = _override("PEB_INSTALL_DIR", "PQB_INSTALL_DIR")
     if override:
@@ -139,15 +145,16 @@ def install() -> Path | None:
         import winreg
     except ImportError:
         return None
-    for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
-        try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _peb_key(), 0, winreg.KEY_READ | view) as key:
-                value, _ = winreg.QueryValueEx(key, "")
-        except OSError:
-            continue
-        path = Path(str(value).strip('"'))
-        if path.is_dir():
-            return path
+    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+            try:
+                with winreg.OpenKey(hive, _peb_key(), 0, winreg.KEY_READ | view) as key:
+                    value, _ = winreg.QueryValueEx(key, "")
+            except OSError:
+                continue
+            path = Path(str(value).strip('"'))
+            if path.is_dir():
+                return path
     return None
 
 
@@ -246,6 +253,12 @@ def launch(course_id: str) -> dict[str, object]:
     # the answer we already have means the two cannot disagree about
     # which courses/ they are looking at.
     env["PCM_REPO"] = str(core.REPO_ROOT)
+    # And the courses folder itself. An edition whose courses are not in
+    # the manager's own folder (edition.py) has nothing under
+    # <manager>/courses for the bank to read, so the bank is told the
+    # folder this editor is working in. The manager, this editor and the
+    # bank all read the same variable.
+    env["PCM_COURSES_DIR"] = str(core.COURSES_DIR)
     launcher = Path(str(found["launcher"]))
     _spawn(launcher, env)
     return {"launched": str(launcher), "kind": found["kind"], "course": course_id}
