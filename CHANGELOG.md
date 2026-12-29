@@ -13,7 +13,12 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-Nothing yet.
+### Security
+
+- **Packages with known security problems updated**: vite 8.4.6, parse5
+  8.1.1 and cookie 0.18.3. One warning stays: `glib`, which is in
+  `desktop/src-tauri/Cargo.lock` for Linux builds only and is not in the
+  Windows Editor.
 
 ## [1.34.0] - 2026-12-16
 
