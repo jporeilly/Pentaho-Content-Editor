@@ -13,6 +13,10 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.36.0] - 2026-12-31
+
 ### Added
 
 - **Undo and Redo buttons**, first in the row above the lesson text.
@@ -31,6 +35,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 - **A rewrite that finishes after you open another lesson is dropped**,
   with a message. It used to replace the second lesson's text with the
   first one's.
+
 
 ## [1.35.0] - 2026-12-31
 
