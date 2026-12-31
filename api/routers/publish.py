@@ -253,6 +253,10 @@ class PublishBody(BaseModel):
     #: (Pentaho-Content-Manager) before publishing — the editor's
     #: "Commit & Publish" one-button flow.
     commit: bool = False
+    #: Publish although the authoring repo's push was refused. Separate
+    #: from ``force`` (the stale-copy guard's override) on purpose: a yes
+    #: to one question must not answer the other.
+    publishUnsent: bool = False
     #: Publish even though publish_guard found the copy may be stale -
     #: the explicit override. Without it those findings answer 409.
     force: bool = False
@@ -263,21 +267,68 @@ def _commit_authoring(course: str, message: str) -> dict[str, Any]:
 
     Stages and commits ONLY ``courses/<course>`` (pathspec commit), so
     anything else the author has staged or modified in the repo is
-    left untouched. No-op when the folder has no changes.
+    left untouched.
+
+    The push does not depend on there being something new to commit: it
+    goes whenever this branch has commits its upstream lacks. Until
+    2026-12-31 a refused push was never tried again - the retry found a
+    clean folder, skipped the push and published - and five saves sat on
+    one machine unmentioned. ``sent`` counts what this push delivered;
+    ``unsent`` what is still only here, with the ``reason``.
     """
     root = core.REPO_ROOT
     spec = f"courses/{course}"
     _git(["add", "--", spec], root)
-    if not _git(["status", "--porcelain", "--", spec], root).strip():
-        return {"committed": False, "upToDate": True}
-    _git([
-        "-c", "user.name=Pentaho Content Editor",
-        "-c", "user.email=jporeilly@users.noreply.github.com",
-        "commit", "-m", message, "--", spec,
-    ], root)
-    commit = _git(["rev-parse", "HEAD"], root)
-    _git(["push", "--quiet"], root)
-    return {"committed": True, "commit": commit}
+    result: dict[str, Any] = {"committed": False, "upToDate": True}
+    if _git(["status", "--porcelain", "--", spec], root).strip():
+        _git([
+            "-c", "user.name=Pentaho Content Editor",
+            "-c", "user.email=jporeilly@users.noreply.github.com",
+            "commit", "-m", message, "--", spec,
+        ], root)
+        result = {"committed": True, "commit": _git(["rev-parse", "HEAD"], root)}
+
+    waiting = _unsent_commits(root)
+    if waiting is None:  # no upstream to count against
+        waiting = 1 if result["committed"] else 0
+    result.update(sent=0, unsent=0)
+    if waiting:
+        rc, out = publish_guard._git(["push", "--quiet"], root, GIT_TIMEOUT_SECS)
+        if rc:
+            result.update(unsent=waiting, reason=_push_reason(root, out))
+        else:
+            result["sent"] = waiting
+    return result
+
+
+def _unsent_commits(root: Path) -> int | None:
+    """Commits here that the upstream branch lacks; None without one."""
+    rc, out = publish_guard._git(["rev-list", "--count", "@{u}..HEAD"], root)
+    return int(out.strip() or 0) if rc == 0 else None
+
+
+def _push_reason(root: Path, out: str) -> str:
+    """Why a push failed, as something the author can act on.
+
+    Asked of the repository, not read out of git's message: that message
+    is trimmed, translated, and worded differently between versions.
+    """
+    rc, _ = publish_guard._git(["fetch", "--quiet"], root, GIT_TIMEOUT_SECS)
+    if rc:
+        return "GitHub could not be reached. Check the connection, then Publish again."
+    rc, behind = publish_guard._git(["rev-list", "--count", "HEAD..@{u}"], root)
+    if rc == 0 and int(behind.strip() or 0):
+        return ("GitHub has changes that this computer does not have yet. "
+                "Press Pull to bring them in, then Publish again.")
+    lines = [ln.strip() for ln in out.splitlines()
+             if ln.strip() and not ln.strip().startswith("hint:")]
+    return f"The push failed: {lines[-1] if lines else 'git gave no reason'}"
+
+
+def _unsent_message(authoring: dict[str, Any]) -> str:
+    n = authoring["unsent"]
+    return (f"{n} save{'s are' if n != 1 else ' is'} on this computer but not in the "
+            f"Content Manager's GitHub repository. {authoring['reason']}")
 
 
 @router.post("/api/courses/{course}/publish")
@@ -287,7 +338,12 @@ def publish_course(course: str, body: PublishBody | None = None) -> dict[str, An
 
     Refused with 409 - before anything is committed anywhere - when the
     copy may be older than the published one (publish_guard); the detail
-    carries the findings, and ``force: true`` goes ahead regardless."""
+    carries the findings, and ``force: true`` goes ahead regardless.
+
+    Refused the same way, with an ``unsent`` finding, when the authoring
+    push fails: the work is committed on this machine but nowhere else.
+    ``publishUnsent: true`` publishes all the same, and the answer's
+    ``authoring.unsent`` still says so."""
     local = _course_dir(course)
     message = (body.message.strip() if body and body.message and body.message.strip()
                else f"Update {course} from the Content Editor")
@@ -319,6 +375,13 @@ def publish_course(course: str, body: PublishBody | None = None) -> dict[str, An
             "authoring": authoring,
             "skippedIgnored": diff["skippedIgnored"],
         }
+
+    if authoring and authoring["unsent"] and not (body and body.publishUnsent):
+        message = _unsent_message(authoring)
+        raise HTTPException(409, {
+            "message": f"Not published: {message}",
+            "stale": [{"kind": "unsent", "message": message}],
+        })
 
     # Replace the course dir wholesale — removals propagate too.
     shutil.rmtree(target, ignore_errors=True)

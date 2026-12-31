@@ -140,6 +140,7 @@ def test_conflicting_local_commit_is_undone(repos, client):
     out = pull(client)
     assert not out["ok"]
     assert "undone" in out["detail"]
+    assert out["conflicts"] == ["courses/a/guide.md"]
     assert git(repos["mine"], "rev-parse", "HEAD") == head
     assert (repos["mine"] / "courses/a/guide.md").read_text() == "# A mine\n"
     assert git(repos["mine"], "status", "--porcelain") == ""

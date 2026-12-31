@@ -101,7 +101,13 @@ export interface PublishResult {
   commit: string;
   changed?: { added: number; modified: number; removed: number };
   /** Present when the publish also committed the authoring repo. */
-  authoring?: { committed: boolean; commit?: string; upToDate?: boolean } | null;
+  authoring?: {
+    committed: boolean; commit?: string; upToDate?: boolean;
+    /** Commits this publish delivered to the authoring repo's remote. */
+    sent?: number;
+    /** Commits still on this machine only, and why. */
+    unsent?: number; reason?: string;
+  } | null;
   /** Gitignored files this publish left out. */
   skippedIgnored?: string[];
   /** Guard findings this publish went past on the override. */
@@ -434,11 +440,11 @@ export const api = {
 
   /** Throws PublishBlocked when the stale-copy guard refuses; `force`
    *  is the override, sent only after the author has seen the reasons. */
-  async publishCourse(course: string, message?: string, commit = false, force = false): Promise<PublishResult> {
+  async publishCourse(course: string, message?: string, commit = false, force = false, publishUnsent = false): Promise<PublishResult> {
     const res = await fetch(`${API_BASE}/api/courses/${course}/publish`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: message || null, commit, force }),
+      body: JSON.stringify({ message: message || null, commit, force, publishUnsent }),
     });
     if (res.status === 409) {
       const data = await res.clone().json().catch(() => null);

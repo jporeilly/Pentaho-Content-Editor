@@ -237,6 +237,114 @@ def test_a_course_already_up_to_date_is_not_checked(world, client):
     assert client.post(f"/api/courses/{COURSE}/publish", json={}).status_code == 200
 
 
+# ── saves that never reached the authoring repo (2026-12-31) ────────
+#
+# Someone else merges into the Content Manager while the author is
+# editing. Publish commits the author's work and its push is refused.
+# Pressing Publish again found nothing new to commit, so it skipped the
+# push and published: five saves sat on one machine, unmentioned.
+
+def _someone_else_pushes(world, rel="README.md", text="Changed elsewhere.\n"):
+    other = world["tmp"] / "other"
+    if not other.exists():
+        _git(["clone", "-q", str(world["tmp"] / "pcm.git"), str(other)], world["tmp"])
+    _write(other / rel, text)
+    _git(["add", "-A"], other)
+    _git(["-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "Someone else"], other)
+    _git(["push", "-q", "origin", "main"], other)
+
+
+def _edit(world, text="Local edit.\n"):
+    _write(world["course"] / "08-agents" / "guide.md", text)
+
+
+def _publish(client, **body):
+    return client.post(f"/api/courses/{COURSE}/publish", json={"commit": True, **body})
+
+
+def _authoring_log(world):
+    return _git(["log", "--format=%s", "main"], world["tmp"] / "pcm.git")
+
+
+@pytest.fixture
+def published(world, client):
+    assert client.post(f"/api/courses/{COURSE}/publish", json={}).status_code == 200
+    _git(["config", "user.name", "Test"], world["root"])
+    _git(["config", "user.email", "test@example.com"], world["root"])
+    return world
+
+
+def test_a_refused_push_stops_the_publish_every_time(published, client):
+    _someone_else_pushes(published)
+    _edit(published)
+    # The second press is the one that used to publish without a word.
+    for _ in range(2):
+        r = _publish(client, message="my edit")
+        assert r.status_code == 409, r.json()
+        detail = r.json()["detail"]
+        assert _kinds(detail["stale"]) == ["unsent"]
+        assert "1 save " in detail["stale"][0]["message"]
+        assert "Pull" in detail["stale"][0]["message"]
+        assert detail["message"].startswith("Not published")
+    assert "Local edit." not in _published(published, "08-agents/guide.md")
+    # The work itself is safe: committed here, once.
+    assert _git(["log", "--format=%s"], published["root"]).splitlines().count("my edit") == 1
+
+
+def test_pull_then_publish_sends_what_was_waiting(published, client):
+    _someone_else_pushes(published)
+    _edit(published)
+    assert _publish(client, message="my edit").status_code == 409
+    assert client.post("/api/repo/pull").json()["ok"]
+    r = _publish(client)
+    assert r.status_code == 200, r.json()
+    # Nothing new to commit, and the waiting save went all the same.
+    assert r.json()["authoring"] == {"committed": False, "upToDate": True, "sent": 1, "unsent": 0}
+    assert _authoring_log(published).splitlines()[:2] == ["my edit", "Someone else"]
+    assert "Local edit." in _published(published, "08-agents/guide.md")
+
+
+def test_a_waiting_save_is_sent_even_when_the_course_is_published(published, client):
+    _edit(published)
+    _commit(published["root"], "waiting")
+    assert client.post(f"/api/courses/{COURSE}/publish", json={}).status_code == 200
+    assert "waiting" not in _authoring_log(published)
+    r = _publish(client).json()
+    assert r["upToDate"] is True and r["authoring"]["sent"] == 1
+    assert "waiting" in _authoring_log(published)
+
+
+def test_publishing_with_unsent_saves_takes_its_own_yes(published, client):
+    # `force` answers the stale-copy guard, not this.
+    _someone_else_pushes(published)
+    _edit(published)
+    assert _publish(client, force=True).status_code == 409
+    r = _publish(client, publishUnsent=True)
+    assert r.status_code == 200, r.json()
+    a = r.json()["authoring"]
+    assert a["unsent"] == 1 and "Pull" in a["reason"]
+    assert "Local edit." in _published(published, "08-agents/guide.md")
+
+
+def test_unsent_saves_are_named_when_there_is_nothing_to_publish(published, client):
+    _someone_else_pushes(published)
+    _edit(published)
+    assert _publish(client, publishUnsent=True).status_code == 200
+    r = _publish(client)
+    assert r.status_code == 200
+    assert r.json()["upToDate"] is True and r.json()["authoring"]["unsent"] == 1
+
+
+def test_a_remote_that_cannot_be_reached_is_said_plainly(published, client):
+    _git(["remote", "set-url", "origin", str(published["tmp"] / "gone.git")], published["root"])
+    _edit(published)
+    # The guard speaks first (it could not fetch); past it, the push does.
+    assert _kinds(_publish(client).json()["detail"]["stale"]) == ["unchecked"]
+    detail = _publish(client, force=True).json()["detail"]
+    assert _kinds(detail["stale"]) == ["unsent"]
+    assert "could not be reached" in detail["stale"][0]["message"]
+
+
 # ── version ordering ────────────────────────────────────────────────
 
 @pytest.mark.parametrize("mine,out,older", [

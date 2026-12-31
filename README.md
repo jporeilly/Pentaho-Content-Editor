@@ -275,6 +275,11 @@ the owner if something foreign holds the port.
   lists them. Ignored files already in the repo keep publishing. To
   publish a new one on purpose, force-add it in the Content Manager
   (`git add -f`).
+- **⇧ Publish (toolbar)** — commits this course in the Content Manager's
+  repository, pushes it, then publishes. If the push is refused, nothing
+  is published: the editor says how many saves are on this computer only.
+  Usually **Pull** brings in what GitHub has, and **Publish** then sends
+  everything that was waiting.
 
 ## Development
 
