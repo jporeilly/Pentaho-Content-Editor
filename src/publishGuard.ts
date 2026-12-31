@@ -10,8 +10,13 @@
 // Blocking is the default, so the override has to be a deliberate second
 // act, the same shape as Save's 409: the refusal names every reason, the
 // button turns into "Publish anyway", and only that click sends `force`.
+//
+// `unsent` is the odd one out: the copy is fine, but its commits could not
+// be pushed to the Content Manager's repository, so the work is on this
+// machine only (2026-12-31: five saves, and Publish said nothing). It
+// takes its own yes - `publishUnsent`, not `force`.
 
-export type StaleKind = "version" | "branch" | "behind" | "lineage" | "unchecked";
+export type StaleKind = "version" | "branch" | "behind" | "lineage" | "unchecked" | "unsent";
 
 export interface StaleFinding {
   kind: StaleKind;
@@ -44,10 +49,51 @@ export function blockedFrom(status: number, detail: unknown): PublishBlocked | n
   return new PublishBlocked(message, findings);
 }
 
+/** What a refused publish is about, in one line. */
+export function blockedHeading(findings: StaleFinding[]): string {
+  return findings.length > 0 && findings.every((f) => f.kind === "unsent")
+    ? "Not published: your saves have not reached GitHub."
+    : "Not published: this copy may be older than the published course.";
+}
+
+/** What the next press of "Publish anyway" says yes to: exactly the
+ *  questions the author has been shown, and nothing else. */
+export function overrides(findings: StaleFinding[] | null): { force: boolean; unsent: boolean } {
+  return {
+    force: !!findings?.some((f) => f.kind !== "unsent"),
+    unsent: !!findings?.some((f) => f.kind === "unsent"),
+  };
+}
+
+/** A second refusal after an override adds to the first. The guard runs
+ *  before the push, so dropping its findings here would ask the same two
+ *  questions in turn for ever. */
+export function addFindings(prev: StaleFinding[] | null, next: StaleFinding[]): StaleFinding[] {
+  const fresh = new Set(next.map((f) => f.kind));
+  return [...(prev ?? []).filter((f) => !fresh.has(f.kind)), ...next];
+}
+
+/** The status-line part about the Content Manager's own repository. */
+export function authoringNote(
+  a: { committed: boolean; commit?: string; sent?: number; unsent?: number } | null | undefined,
+): string {
+  if (!a) return "";
+  if (a.committed) return `authoring ${String(a.commit).slice(0, 7)}`;
+  if (a.unsent) return "authoring not sent";
+  if (a.sent) return `${a.sent} earlier save${a.sent === 1 ? "" : "s"} sent to GitHub`;
+  return "authoring clean";
+}
+
+/** Said after a publish whose saves are still on this machine only. */
+export function unsentNote(a: { unsent?: number; reason?: string } | null | undefined): string {
+  if (!a?.unsent) return "";
+  return `${a.unsent} save${a.unsent === 1 ? " has" : "s have"} not reached GitHub. ${a.reason ?? ""}`.trim();
+}
+
 /** The status-line text for a refused publish: every reason, one per line. */
 export function blockedStatus(findings: StaleFinding[]): string {
   return [
-    "⚠ Not published: this copy may be older than the published course.",
+    `⚠ ${blockedHeading(findings)}`,
     ...findings.map((f) => `• ${f.message}`),
     "Press ⚠ Publish anyway to publish it regardless.",
   ].join("\n");

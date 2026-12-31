@@ -35,7 +35,10 @@ import { Menu } from "./Menu";
 import { toggleHeadingAt } from "./headingTracking";
 import { pebButtonState } from "./pebButton";
 import { skippedIgnoredNote } from "./publishNote";
-import { blockedStatus, overrodeNote, PublishBlocked, type StaleFinding } from "./publishGuard";
+import {
+  addFindings, authoringNote, blockedHeading, blockedStatus, overrides, overrodeNote,
+  PublishBlocked, unsentNote, type StaleFinding,
+} from "./publishGuard";
 import { restoreCaret } from "./caret";
 import { useEditorTheme, EDITOR_THEMES } from "./theme";
 import { handleMarkdownKey } from "./markdownKeys";
@@ -275,6 +278,8 @@ export function App() {
         return;
       }
       if (r.pulled) {
+        // The refusal was about the copy from before the pull.
+        setPublishBlocked(null);
         const kept = await refreshFromDisk();
         bumpStructure();
         if (kept) await reloadLab();
@@ -287,34 +292,32 @@ export function App() {
 
   async function publishAll() {
     if (!course) return;
-    const force = publishBlocked !== null;
+    const yes = overrides(publishBlocked);
     setPublishing(true);
-    setStatus(force ? "Publishing anyway…" : "Publishing…");
+    setStatus(publishBlocked ? "Publishing anyway…" : "Publishing…");
     try {
-      const r = await api.publishCourse(course, undefined, true, force);
+      const r = await api.publishCourse(course, undefined, true, yes.force, yes.unsent);
       setPublishBlocked(null);
-      const a = r.authoring;
-      const authorNote = a
-        ? a.committed
-          ? `authoring ${String(a.commit).slice(0, 7)}`
-          : "authoring clean"
-        : "";
+      const authorNote = authoringNote(r.authoring);
+      const unsent = unsentNote(r.authoring);
       const distNote = r.upToDate
         ? "distribution up to date"
         : `distribution ${r.commit.slice(0, 7)}`;
       const skipped = skippedIgnoredNote(r.skippedIgnored);
       const overrode = overrodeNote(r.overrode);
-      setStatus(`✓ Published — ${authorNote}, ${distNote}` + (skipped ? ` · ${skipped}` : "")
-        + (overrode ? ` · ${overrode}` : ""));
+      setStatus(`${unsent ? "⚠" : "✓"} Published — ${authorNote}, ${distNote}` + (skipped ? ` · ${skipped}` : "")
+        + (overrode ? ` · ${overrode}` : "") + (unsent ? ` · ${unsent}` : ""));
     } catch (e) {
       if (e instanceof PublishBlocked) {
-        setPublishBlocked(e.findings);
+        setPublishBlocked((prev) => addFindings(prev, e.findings));
         setStatus(blockedStatus(e.findings));
         return;
       }
       setStatus(`✗ Publish failed: ${(e as Error).message}`);
     } finally {
       setPublishing(false);
+      // The pill counts what is ahead and behind, and Publish moves both.
+      recheckRepo();
     }
   }
 
@@ -737,7 +740,7 @@ export function App() {
           onClick={publishAll}
           disabled={working || publishing || !course}
           title={publishBlocked
-            ? "Not published: this copy may be older than the published course. Click to publish it anyway.\n\n"
+            ? `${blockedHeading(publishBlocked)} Click to publish anyway.\n\n`
               + publishBlocked.map((f) => f.message).join("\n\n")
             : "One click, whole loop: commit + push the authoring repo, then publish this course to the distribution repo VMs sync from"}
         >

@@ -13,6 +13,22 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+### Fixed
+
+- **Publish no longer hides saves that did not reach GitHub.** When the
+  Content Manager's repository had moved on, the push of the author's
+  commit was refused. Pressing Publish again found nothing new to commit,
+  skipped the push and published, so on 2026-12-31 five saves were on one
+  computer only and nothing said so. Now Publish pushes whenever there are
+  commits waiting, and when the push fails it stops, says how many saves
+  are waiting and what to do (usually Pull, then Publish). "Publish
+  anyway" still goes ahead, and the status line keeps saying what is
+  unsent.
+- **The Courses count refreshes after a publish**, so it shows saves that
+  are still waiting.
+- **Pull names the files that stopped it** when the same place in a file
+  was changed here and on the remote.
+
 ### Security
 
 - **Packages with known security problems updated**: vite 8.4.6, parse5

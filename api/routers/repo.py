@@ -224,8 +224,15 @@ def repo_pull() -> dict[str, Any]:
     code, out = _git(["rebase", "--autostash", upstream], root, PULL_TIMEOUT)
     if code != 0:
         if _rebase_in_progress(root):
+            # Asked before the abort, which clears the answer.
+            _, unmerged = _git(["-c", "core.quotepath=off", "diff", "--name-only", "--diff-filter=U"], root)
+            result["conflicts"] = sorted(_paths(unmerged))
             _git(["rebase", "--abort"], root, PULL_TIMEOUT)
-        reason = out.splitlines()[-1] if out else ""
+        if result["conflicts"]:
+            reason = (f"{len(result['conflicts'])} file(s) were changed in the same place here and "
+                      "on the remote, and need joining by hand.")
+        else:
+            reason = out.splitlines()[-1] if out else ""
         result["detail"] = f"The pull stopped and was undone; the checkout is as it was. {reason}".strip()
         result["status"] = repo_status(fetch=False)
         return result
