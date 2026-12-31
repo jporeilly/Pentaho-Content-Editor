@@ -13,6 +13,10 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.35.0] - 2026-12-31
+
 ### Fixed
 
 - **Publish no longer hides saves that did not reach GitHub.** When the
@@ -35,6 +39,7 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
   8.1.1 and cookie 0.18.3. One warning stays: `glib`, which is in
   `desktop/src-tauri/Cargo.lock` for Linux builds only and is not in the
   Windows Editor.
+
 
 ## [1.34.0] - 2026-12-16
 
