@@ -1084,10 +1084,11 @@ body {
   color: var(--author-text);
 }
 .author-toolbar-timing input { width: 64px; }
-.author-toolbar-btn:hover, .author-toolbar-select:hover {
+.author-toolbar-btn:hover:not(:disabled), .author-toolbar-select:hover:not(:disabled) {
   border-color: var(--author-accent);
   color: var(--author-text-strong);
 }
+.author-toolbar-btn:disabled { opacity: 0.4; cursor: default; }
 
 /* Lab actions — this lab's own controls, kept apart from the insert
    menus so neither row can squeeze the other off the pane. */

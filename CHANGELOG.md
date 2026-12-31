@@ -13,7 +13,24 @@ and this project aims to follow [Semantic Versioning](https://semver.org/spec/v2
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Undo and Redo buttons**, first in the row above the lesson text.
+  Undo was on `Ctrl+Z` alone and nothing on screen said so; redo did not
+  exist. `Ctrl+Y` and `Ctrl+Shift+Z` redo. The buttons grey out when
+  there is nothing to step to. The caret goes to what changed, and the
+  view moves only if that is off screen.
+
+### Fixed
+
+- **Undo now reaches an AI rewrite.** A rewrite was never recorded, so
+  `Ctrl+Z` after one also took back the change before it.
+- **`Ctrl+Z` in another box no longer changes the lesson.** In Find, the
+  chat, a dialog or the Welcome page it stepped the lesson text back,
+  out of sight.
+- **A rewrite that finishes after you open another lesson is dropped**,
+  with a message. It used to replace the second lesson's text with the
+  first one's.
 
 ## [1.35.0] - 2026-12-31
 

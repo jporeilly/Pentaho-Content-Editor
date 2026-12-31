@@ -159,6 +159,9 @@ the owner if something foreign holds the port.
   and its shortcut cannot disagree) and an **insert-block toolbar**
   grouped into Heading / Callout / List / Text / Media / Block / Pentaho
   menus, so authors never memorise syntax.
+- **Undo and Redo**, as buttons and on `Ctrl/Cmd+Z` and `Ctrl/Cmd+Y` (or
+  `Ctrl/Cmd+Shift+Z`). They cover typing, toolbar inserts and AI rewrites,
+  for the open lesson, until you open another one.
 - Four blocks open a **dialog with a live preview** rather than pasting a
   stub: **Table** (shape + per-column alignment), **Tidy table** (re-pad
   the table at the cursor), **Tabs** (name your own tabs), and
