@@ -23,6 +23,7 @@ import {
 } from "./api";
 import { parseFindings, tagLocated, type Finding } from "./reviewFindings";
 import { restoreCaret } from "./caret";
+import { changeEnd, EditHistory } from "./editHistory";
 import { DEFAULT_FIGURE_WIDTH, houseFigure, pictureWidth } from "./houseFigure";
 
 /** A completed AI review: the findings to mark with, and the raw answer
@@ -271,6 +272,15 @@ export function useLab(course: string, lab: string, setStatus: (s: string) => vo
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   // Set after a 409 so the very next Save overwrites the disk copy.
   const forceNext = useRef(false);
+  // What Undo and Redo step through. See the note at bodyRef below.
+  const history = useRef(new EditHistory());
+  // Mirrored into state so the Undo and Redo buttons can grey out.
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const syncHistory = useCallback(() => {
+    setCanUndo(history.current.canUndo);
+    setCanRedo(history.current.canRedo);
+  }, []);
 
   const bumpStructure = useCallback(() => setStructureKey((k) => k + 1), []);
   // Re-read the open lab from disk, after a Pull rewrote it. Only called
@@ -288,9 +298,9 @@ export function useLab(course: string, lab: string, setStatus: (s: string) => vo
     forceNext.current = false;
     // Undo must not step back to the pre-pull text: a Save after that
     // would quietly revert the change that was just pulled.
-    history.current = [];
-    lastPush.current = 0;
-  }, [course, lab]);
+    history.current.clear();
+    syncHistory();
+  }, [course, lab, syncHistory]);
 
   // Lab change: load the body.
   useEffect(() => {
@@ -341,24 +351,15 @@ export function useLab(course: string, lab: string, setStatus: (s: string) => vo
   // textarea's value is reassigned by React on every keystroke, and a
   // value the page sets is not an edit the browser has history for.
   //
-  // So the whole history is ours. A snapshot of the body before each
-  // change, typed or programmatic, with one rule that makes it feel like
-  // an undo rather than a tape recorder: consecutive TYPED changes
-  // coalesce, so a run of keystrokes is one step. A programmatic edit
-  // never coalesces - it was one deliberate act and it undoes as one.
-  const COALESCE_MS = 700;
-  const MAX_HISTORY = 200;
-  const history = useRef<string[]>([]);
-  const lastPush = useRef(0);
-  /** True while an undo is being applied, so it does not record itself. */
-  const undoing = useRef(false);
+  // So the whole history is ours: a snapshot of the body before each
+  // change, typed or programmatic. The rules are in editHistory.ts.
   const bodyRef = useRef(body);
   bodyRef.current = body;
   /** When the guide last changed. The scroll link reads it to tell an
    *  author's gesture apart from the preview's own reflow. */
   const lastEditAt = useRef(0);
 
-  const onBodyChange = useCallback((next: string, caret?: number, programmatic = false) => {
+  const applyBody = useCallback((next: string, caret: number | undefined, programmatic: boolean, record: boolean) => {
     // Stamped HERE, synchronously, not in an effect watching `body`.
     //
     // The scroll link reads this to tell an author's gesture apart from
@@ -369,18 +370,8 @@ export function useLab(course: string, lab: string, setStatus: (s: string) => vo
     // guide sent both panes to the top: 2170 -> 0.
     lastEditAt.current = Date.now();
     const prev = bodyRef.current;
-    if (!undoing.current && next !== prev) {
-      const now = Date.now();
-      // Skipping the push during a typing run is what coalesces it: the
-      // state already on the stack is the start of the run, which is
-      // where an author expects one Ctrl+Z to land.
-      const coalesce = !programmatic && history.current.length > 0 && now - lastPush.current < COALESCE_MS;
-      if (!coalesce) {
-        history.current.push(prev);
-        if (history.current.length > MAX_HISTORY) history.current.shift();
-      }
-      lastPush.current = now;
-    }
+    if (record && next !== prev) history.current.record(prev, Date.now(), programmatic);
+    syncHistory();
     // Where the author was reading. A toolbar action clicked with a
     // MOUSE moves focus out of the textarea and back, and both panes
     // come back at zero - apply a colour half way down a guide and the
@@ -404,33 +395,50 @@ export function useLab(course: string, lab: string, setStatus: (s: string) => vo
         if (keepScroll !== undefined) ta.scrollTop = keepScroll;
       });
     }
-  }, [course, lab, baseHash]);
+  }, [course, lab, baseHash, syncHistory]);
+
+  const onBodyChange = useCallback(
+    (next: string, caret?: number, programmatic = false) => applyBody(next, caret, programmatic, true),
+    [applyBody],
+  );
 
   /**
-   * Step back one change. False when there is nothing left, which tells
-   * the caller not to swallow the key - so Ctrl+Z at the bottom of the
-   * stack behaves like any other unhandled shortcut rather than looking
-   * broken.
+   * Step back or forward one change. False when there is nothing left,
+   * which tells the caller not to swallow the key.
    */
-  const undoEdit = useCallback((): boolean => {
-    const prev = history.current.pop();
-    if (prev === undefined) return false;
-    undoing.current = true;
-    onBodyChange(prev);
-    undoing.current = false;
-    // The next keystroke starts a fresh run rather than coalescing into
-    // whatever was being typed before the undo.
-    lastPush.current = 0;
-    setStatus(history.current.length ? "Undone." : "Undone — back to where this lab opened.");
+  const stepHistory = useCallback((dir: "undo" | "redo"): boolean => {
+    const from = bodyRef.current;
+    const to = history.current[dir](from);
+    if (to === null) return false;
+    const ta = textareaRef.current;
+    const top = ta?.scrollTop ?? 0;
+    applyBody(to, undefined, false, false);
+    if (dir === "undo") {
+      setStatus(history.current.canUndo ? "Undone." : "Undone — back to where this lab opened.");
+    } else {
+      setStatus("Redone.");
+    }
+    const caret = changeEnd(from, to);
+    requestAnimationFrame(() => {
+      if (!ta) return;
+      ta.setSelectionRange(caret, caret);
+      ta.scrollTop = top;
+      // Focusing scrolls the caret into view, and only if it is out of
+      // view. So the page stays put for a change the author can see, and
+      // moves to one they cannot. The blur makes the focus count when
+      // the text box already had it.
+      ta.blur();
+      ta.focus();
+    });
     return true;
-  }, [onBodyChange, setStatus]);
+  }, [applyBody, setStatus]);
 
   // A lab switch is a new document: the previous one's history is not
   // reachable and must never be applied to it.
   useEffect(() => {
-    history.current = [];
-    lastPush.current = 0;
-  }, [course, lab]);
+    history.current.clear();
+    syncHistory();
+  }, [course, lab, syncHistory]);
 
   const insertAtCaret = useCallback((text: string) => {
     const ta = textareaRef.current;
@@ -498,7 +506,7 @@ export function useLab(course: string, lab: string, setStatus: (s: string) => vo
 
   return {
     detail, setDetail, body, setBody, dirty, setDirty, saving, save,
-    onBodyChange, undoEdit, lastEditAt, insertAtCaret, textareaRef, baseUrl,
+    onBodyChange, stepHistory, canUndo, canRedo, lastEditAt, insertAtCaret, textareaRef, baseUrl,
     structureKey, bumpStructure, lastRewrite, setLastRewrite, reloadLab,
   };
 }
@@ -508,8 +516,8 @@ export function useLab(course: string, lab: string, setStatus: (s: string) => vo
 interface UseAiArgs {
   course: string;
   body: string;
-  setBody: (s: string) => void;
-  setDirty: (d: boolean) => void;
+  lab: string;
+  onBodyChange: (next: string, caret?: number, programmatic?: boolean) => void;
   setStatus: (s: string) => void;
   textareaRef: React.RefObject<HTMLTextAreaElement | null>;
   insertAtCaret: (text: string) => void;
@@ -520,9 +528,11 @@ interface UseAiArgs {
 
 export function useAi(args: UseAiArgs) {
   const {
-    course, body, setBody, setDirty, setStatus,
+    course, lab, body, onBodyChange, setStatus,
     textareaRef, insertAtCaret, bumpStructure, lastRewrite, setLastRewrite,
   } = args;
+  const openLab = useRef("");
+  openLab.current = `${course}/${lab}`;
 
   const [working, setWorking] = useState(false);
   const [sources, setSources] = useState<Source[]>([]);
@@ -551,13 +561,22 @@ export function useAi(args: UseAiArgs) {
       setStatus("There is nothing to rewrite there.");
       return;
     }
+    const openedAs = openLab.current;
     setWorking(true);
     setStatus(working ?? "Rewriting selection…");
     try {
       const { text, sources: srcs } = await api.rewrite(passage, instruction);
+      // The answer can take a while. If the author has opened another
+      // lesson meanwhile, it belongs to the old one: putting it here
+      // would replace this lesson's text with that one's.
+      if (openLab.current !== openedAs) {
+        setStatus("Rewrite not applied: you opened another lesson before it finished.");
+        return;
+      }
       const next = body.slice(0, start) + text + body.slice(end);
-      setBody(next);
-      setDirty(true);
+      // Recorded like any other change, so Undo reaches it. This clears
+      // the Reset range, so the new one is set after it.
+      onBodyChange(next, undefined, true);
       setLastRewrite({ start, end: start + text.length, original: passage });
       setSources(srcs ?? []);
       setStatus(
@@ -573,7 +592,7 @@ export function useAi(args: UseAiArgs) {
     } finally {
       setWorking(false);
     }
-  }, [body, setBody, setDirty, setLastRewrite, setStatus, textareaRef]);
+  }, [body, onBodyChange, setLastRewrite, setStatus, textareaRef]);
 
   const rewriteSelection = useCallback(async () => {
     const ta = textareaRef.current;
@@ -589,12 +608,10 @@ export function useAi(args: UseAiArgs) {
     if (!lastRewrite) return;
     const { start, end, original } = lastRewrite;
     const next = body.slice(0, start) + original + body.slice(end);
-    setBody(next);
-    setDirty(true);
-    setLastRewrite(null);
+    onBodyChange(next, undefined, true);
     setStatus("Reverted the rewrite.");
     restoreCaret(textareaRef.current, start, start + original.length);
-  }, [body, lastRewrite, setBody, setDirty, setLastRewrite, setStatus, textareaRef]);
+  }, [body, lastRewrite, onBodyChange, setStatus, textareaRef]);
 
   const uploadAndInsertImage = useCallback(async (file: File | Blob, filename?: string) => {
     if (!course) return;

@@ -40,6 +40,7 @@ import {
   PublishBlocked, unsentNote, type StaleFinding,
 } from "./publishGuard";
 import { restoreCaret } from "./caret";
+import { historyKey, isForLesson } from "./editHistory";
 import { useEditorTheme, EDITOR_THEMES } from "./theme";
 import { handleMarkdownKey } from "./markdownKeys";
 import { WelcomePane } from "./WelcomePane";
@@ -207,8 +208,8 @@ export function App() {
   const { apiUp, courses, setCourses, course, setCourse, lab, setLab, glossary, courseVersion, coursePlatform, onCourseCreated, refreshFromDisk } =
     useCourses(setStatus);
   const {
-    detail, setDetail, body, setBody, setDirty, dirty, saving, save,
-    onBodyChange, undoEdit, lastEditAt, insertAtCaret, textareaRef, baseUrl,
+    detail, setDetail, body, dirty, saving, save,
+    onBodyChange, stepHistory, canUndo, canRedo, lastEditAt, insertAtCaret, textareaRef, baseUrl,
     structureKey, bumpStructure, lastRewrite, setLastRewrite, reloadLab,
   } = useLab(course, lab, setStatus);
   // The course's pages, for the toolbar's Link to page menu and for
@@ -232,7 +233,7 @@ export function App() {
     rewriteSelection, rewriteRange, undoRewrite, uploadAndInsertImage, onEditorPaste, onEditorDrop,
     runReview, runVerify,
   } = useAi({
-    course, body, setBody, setDirty, setStatus,
+    course, lab, body, onBodyChange, setStatus,
     textareaRef, insertAtCaret, bumpStructure, lastRewrite, setLastRewrite,
   });
 
@@ -609,28 +610,24 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Ctrl/Cmd+Z.
+  // Ctrl/Cmd+Z, and Ctrl/Cmd+Y or Ctrl/Cmd+Shift+Z.
   //
-  // All of it, not just the toolbar's edits. The plan was to leave
-  // typing to the browser's own undo and only cover what React assigns -
-  // until a real keyboard proved the browser undoes NEITHER here. Press
-  // three keys in the textarea, press Ctrl+Z, and all three stay: a
-  // controlled textarea has its value reassigned on every keystroke, and
-  // a value the page sets is not an edit the browser has history for.
-  // So there was never a native stack to protect, and the editor simply
-  // had no undo at all.
+  // All of it, typing included: the browser has no history for a text
+  // box whose value the page sets (see useLab), so there is no native
+  // undo here to protect. Not on the Welcome page, where the lesson is
+  // still open but out of sight, and not from another box.
   //
-  // preventDefault only when the history actually stepped back, so
-  // Ctrl+Z at the bottom behaves like an unhandled shortcut instead of
-  // looking broken.
+  // preventDefault only when the history actually moved, so the key at
+  // the end of the list behaves like an unhandled shortcut.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "z" || e.shiftKey) return;
-      if (undoEdit()) e.preventDefault();
+      const dir = historyKey(e);
+      if (!dir || welcomeMode || working || !isForLesson(e.target, textareaRef.current)) return;
+      if (stepHistory(dir)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [undoEdit]);
+  }, [stepHistory, welcomeMode, working, textareaRef]);
 
   // Keep the two panes looking at the same part of the lab.
   //
@@ -976,6 +973,29 @@ export function App() {
             <div className="author-editor-col" style={{ flexBasis: editor.px }}>
             <section className="author-editor">
               <div className="author-editor-bar">
+                {/* On screen as well as on the keys, for the reason
+                    given at Find below. mousedown is stopped so the
+                    click does not take the caret out of the text. */}
+                <button
+                  type="button"
+                  className="author-toolbar-btn"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => stepHistory("undo")}
+                  disabled={working || !canUndo}
+                  title="Undo the last change to this lab (Ctrl+Z)"
+                >
+                  ↶ Undo
+                </button>
+                <button
+                  type="button"
+                  className="author-toolbar-btn"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => stepHistory("redo")}
+                  disabled={working || !canRedo}
+                  title="Redo what you just undid (Ctrl+Y or Ctrl+Shift+Z)"
+                >
+                  ↷ Redo
+                </button>
                 <button
                   type="button"
                   className={`author-toolbar-btn author-rewrite role-ai${lastRewrite ? " is-undo" : ""}`}
